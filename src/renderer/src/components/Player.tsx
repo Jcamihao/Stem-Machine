@@ -94,9 +94,12 @@ interface Props {
   onEnded?: () => void // a música chegou ao fim tocando (a cena pode abrir a próxima)
   autoPlay?: boolean // abre já tocando (avanço automático da cena)
   onPlayStart?: () => void // a música começou a tocar (o pad entre músicas sai de cena)
+  // o músico mexeu no tom dentro de um setlist: a linha do setlist volta a "usa o tom salvo"
+  // (o novo valor já vai para a mixagem pelo autosave)
+  onSceneKeyConsumed?: () => void
 }
 
-export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPlayStart }: Props): React.ReactElement {
+export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPlayStart, onSceneKeyConsumed }: Props): React.ReactElement {
   const posRef = useRef(0)
   const playingRef = useRef(false)
   const songIdRef = useRef(song.videoId)
@@ -156,6 +159,23 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   // velocidade (0.5–1.5), transposição (semitons) e afinação (A4 em Hz): em tempo real
   const [speed, setSpeed] = useState(1)
   const [semitones, setSemitones] = useState(0)
+  // tom do setlist (S5): a diferença da linha soma ao tom da mixagem restaurada (o setlist vence).
+  // mexer no tom aqui dentro consome a diferença: ela vai para a mixagem e a linha volta ao salvo
+  const sceneKeyDelta = scene?.keyDelta ?? 0
+  const sceneKeyDeltaRef = useRef(sceneKeyDelta)
+  sceneKeyDeltaRef.current = sceneKeyDelta
+  const appliedKeyDeltaRef = useRef(sceneKeyDelta)
+  useEffect(() => {
+    const prev = appliedKeyDeltaRef.current
+    if (sceneKeyDelta === prev) return
+    appliedKeyDeltaRef.current = sceneKeyDelta
+    if (mixReadyRef.current) setSemitones((s) => Math.max(-12, Math.min(12, s - prev + sceneKeyDelta)))
+  }, [sceneKeyDelta])
+  const applyKeyConsumed = (): void => {
+    if (appliedKeyDeltaRef.current === 0) return
+    appliedKeyDeltaRef.current = 0
+    onSceneKeyConsumed?.()
+  }
   const [tuningHz, setTuningHz] = useState(440)
   const [addPick, setAddPick] = useState<Set<StemId>>(new Set())
   const [addProgress, setAddProgress] = useState<{ pct: number; message?: string } | null>(null)
@@ -246,7 +266,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
         setEqs(mix.eqs)
         setMaster(mix.master)
         setSpeed(mix.speed)
-        setSemitones(mix.semitones)
+        setSemitones(mix.semitones + sceneKeyDeltaRef.current)
         setTuningHz(mix.tuningHz)
         setClickFactor(mix.clickFactor as ClickFactor)
         // o motor guarda pan/EQ da música anterior: zera o que não veio salvo
@@ -299,8 +319,10 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   }, [])
   useEffect(() => {
     if (!mixReadyRef.current) return
+    // a diferença do setlist não pertence à mixagem: ela só toca o que o setlist guarda
+    const mixSemitones = semitones - appliedKeyDeltaRef.current
     const json = JSON.stringify(
-      buildMix({ vols, mutes, solos, pans, eqs, master, speed, semitones, tuningHz, clickFactor })
+      buildMix({ vols, mutes, solos, pans, eqs, master, speed, semitones: mixSemitones, tuningHz, clickFactor })
     )
     mixPendingRef.current = { id: song.videoId, json: json === 'null' ? null : json }
     if (mixTimerRef.current) clearTimeout(mixTimerRef.current)
@@ -318,6 +340,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
     setMaster(0.9)
     setSpeed(1)
     setSemitones(0)
+    applyKeyConsumed() // "Redefinir mixagem" zera também o tom extra do setlist (senão a música voltaria transposta)
     setTuningHz(440)
     setClickFactor(1)
     for (const id of Object.keys(buffers) as StemId[]) {
@@ -709,7 +732,12 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
     [sections, beats, loopOn, sectionSwitch, applyLoop, seekTo]
   )
 
-  const stepSemitones = (d: number): void => setSemitones((prev) => Math.max(-12, Math.min(12, prev + d)))
+  const stepSemitones = (d: number): void => {
+    const next = Math.max(-12, Math.min(12, semitones + d))
+    if (next === semitones) return // no limite: nada mudou, nada se consome
+    setSemitones(next)
+    applyKeyConsumed()
+  }
   // 1 BPM por passo, velocidade entre 50% e 150%
   const stepBpm = (d: number): void => {
     const base = beats ? beats.bpm * clickFactor : 0
@@ -1065,7 +1093,11 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
         onSpeed={setSpeed}
         onBpmStep={stepBpm}
         semitones={semitones}
-        onSemitones={setSemitones}
+        onSemitones={(v) => {
+          if (v === semitones) return
+          setSemitones(v)
+          applyKeyConsumed()
+        }}
         onSemitoneStep={stepSemitones}
         tuningHz={tuningHz}
         onTuning={setTuningHz}
