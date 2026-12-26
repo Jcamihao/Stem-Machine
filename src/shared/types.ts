@@ -82,11 +82,14 @@ export interface MixState {
   clickFactor?: number
 }
 
-// cena (setlist): músicas em ordem; o tom de cada uma vem da mixagem salva dela
+// cena (setlist): músicas em ordem; o tom base de cada uma vem da mixagem salva dela
 export interface Scene {
   id: string
   name: string
   songs: string[] // videoId da biblioteca
+  // paralelo a `songs`: semitons a somar ao tom da mixagem naquela linha do setlist.
+  // null ou ausente = usa o tom salvo da música. Setlists antigos continuam válidos
+  keys?: (number | null)[]
 }
 
 export type PadTransition = 'fast' | 'slow'
@@ -266,7 +269,20 @@ export interface StemKitApi {
   addStems(videoId: string, stems: string[]): Promise<void>
   getSections(videoId: string): Promise<SectionMap | null>
   // key = tom original; keyShift = já com a transposição salva na mixagem da música
-  libraryMeta(): Promise<Record<string, { bpm: number | null; key: string | null; keyShift: string | null }>>
+  // keyTonic/keyMinor: o tom detectado (para o setlist calcular "Gm → Am"); keyShiftSemi: a transposição salva na mixagem
+  libraryMeta(): Promise<
+    Record<
+      string,
+      {
+        bpm: number | null
+        key: string | null
+        keyShift: string | null
+        keyTonic: number | null
+        keyMinor: boolean | null
+        keyShiftSemi: number
+      }
+    >
+  >
   getChords(videoId: string): Promise<ChordMap | null>
   analyzeChords(videoId: string): Promise<ChordMap>
   saveChords(videoId: string, map: ChordMap): Promise<void>

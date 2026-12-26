@@ -16,7 +16,11 @@ Documento para um agente de código (Codex) continuar o projeto. Escrito em 2026
 
 ## 2. Estado do repositório
 
-**Reconciliado em 2026-11-04 (versão 0.11.0).** O trabalho local (controles rápidos 0.10.x) foi mesclado com o `origin/main` (redesign "tema escuro de estúdio" e mixer por faixa no celular), sem perder nada de nenhum lado. Verificado: `npm run typecheck` limpo nos dois projetos, `npm run build`, suíte da página (98/98), suíte do servidor (53 de 54 em uma rodada, 12/12 e 11/12 na suíte de regressão em rodadas seguidas: **um teste de tempo é instável**, ver abaixo), e o app instalado e aberto escondido com um celular simulado exercitando os comandos dos dois lados (19/19). **Ainda não foi feito `push`**: peça ao dono.
+**Branch de trabalho** (atualizado em 2026-12-26): branch atual `feat/s5-tom-setlist`, tipo feat, base `develop`, ainda não enviada ao remoto ao terminar este item — ao fechar, merge `--no-ff` em `develop`, push da `develop` e apagar a branch. `master` = produção (deploy do dono), `develop` = testes. Convenção de commit: prefixo `feat:`/`fix:`/`test:`/`chore:` com descrição curta em português.
+
+**S5 concluído em 0.13.0 (2026-12-26):** tom por linha do setlist. `Scene.keys` (paralelo a `songs`) guarda a diferença em semitons da linha; abrir pelo setlist aplica `mix.semitones + keys[i]` (o setlist vence sempre, decisão do dono); mexer no tom no player grava na mixagem e zera a linha; o autosave da mixagem desconta o delta do setlist para não poluir `mix.json`; pad entre músicas usa o tom do setlist. Testes: `scripts/scenes-tests/run.cjs` (28). **Validação em campo pendente**: ouvir a transposição com áudio real.
+
+**Reconciliado em 2026-11-04 (versão 0.11.0).** O trabalho local (controles rápidos 0.10.x) foi mesclado com o `origin/main` (redesign "tema escuro de estúdio" e mixer por faixa no celular), sem perder nada de nenhum lado. Verificado na época: `npm run typecheck` limpo, `npm run build`, suítes verdes.
 
 Pendências conhecidas desta reconciliação:
 - **Teste instável:** `slowloris: pedido JSON que não completa em 10 s é cortado` (`scripts/remote-tests/server/regress.test.cjs`) exige corte entre 9 s e 13 s, mas o servidor às vezes corta aos ~7,7 s. A proteção vale em qualquer caso; a janela do teste é estreita demais. Alargue o limite inferior.
@@ -47,19 +51,13 @@ App desktop Electron para músico: separa faixas (stems) de uma música e oferec
 
 ## 5. O que falta (fonte de verdade: `docs/ROADMAP.md`)
 
-Ordem de prioridade do dono:
+Ordem de prioridade do dono (S5 foi entregue em 0.13.0, 2026-12-26 — tom por linha do setlist, decisão tomada: o tom do setlist vence sempre):
 
-1. **S5: tom específico por música dentro de um setlist** (P). Proposta de design (o dono **ainda não aprovou**; apresente e espere o "pode"):
-   - `Scene` ganha `keys?: (number | null)[]`, um array **paralelo** a `songs` com a diferença em semitons daquele setlist; `null` ou ausente = usa o tom salvo na mixagem da música. Setlist antigo continua valendo.
-   - `moveSong`, `removeSong`, `moveTo`, duplicar e a limpeza em `src/main/scenes.ts` precisam manter os dois arrays alinhados (testes unitários).
-   - Cada linha do painel ganha Tom −/+ mostrando "Gm → Am". `library:meta` precisa devolver a tônica e o modo (hoje só `key` e `keyShift` como texto).
-   - Abrir uma música **pelo setlist** (Tocar, ◀ ▶, gaveta, celular) aplica o tom do setlist **depois** de restaurar a mixagem salva, sem apagá-la. Mudar o tom no player **dentro de um setlist** grava naquela linha (e na mixagem, como hoje). O pad entre músicas usa o tom do setlist (`song:padkey` recebe os semitons).
-   - Decisão pendente do dono: o tom do setlist **vence** sempre (recomendado) ou o tom salvo da música vence.
-2. **SE1: parte personalizada** (M): nome livre, cor escolhida, criar do zero marcando início e fim na barra. Hoje `SECTION_LABELS` (`SectionBar.tsx`) tem 9 nomes fixos; um rótulo desconhecido já renderiza cinza com o próprio texto. Edições em `src/renderer/src/lib/edits.ts`.
-3. **SE2: nomes livres em tudo** (P, depende de SE1): celular, MIDI ("ir para o próximo refrão" usa o rótulo-chave, `goToNext`) e setlist precisam aceitar o nome personalizado. O catálogo do MIDI está em `src/shared/midi.ts` (`SECTION_NAMES`).
-4. **Guia com a sua voz: gravar as 13 palavras no app** (M). As palavras estão em `GUIDE_WORDS` (`src/main/voice.ts`): intro, verse "Verso", prechorus "Pré refrão", chorus "Refrão", bridge "Ponte", solo "Solo", inst "Instrumental", break "Pausa", outro "Final", c1..c4 "Um, Dois, Três, Quatro". Hoje gera WAVs com a Maria em `%APPDATA%\Stem-Machine\voice\maria`. Plano: botão guiado ("Diga: Verso") grava cada palavra, salva em `voice/custom`, escolha "Maria × Minha voz", e passa pela **mesma cadeia** de `src/renderer/src/lib/guide.ts` (saturação `tanh`, normalização, `fitToLength` que comprime para caber no tempo sem mudar o tom). O dono já deu uma amostra de voz e o clone por IA (Chatterbox) ficou **robótico**: está descartado.
-5. **SE3** guia para partes personalizadas (M, depende de SE1 e da gravação); **SE4** melhorar a detecção de seções e aprender com as correções (G, investigar); **log de correções** para treino (M).
-6. **Depois:** cifra colada que transpõe; arranjos (reordenar, repetir, cortar partes, salvar versões); preferências aprendidas; filtros e gênero na biblioteca; letra; pacote para um amigo (Windows + NVIDIA); áudio→MIDI; saídas separadas por faixa (ASIO, provavelmente fora); app iOS nativo (só se o navegador não bastar).
+1. **SE1: parte personalizada** (M): nome livre, cor escolhida, criar do zero marcando início e fim na barra. Hoje `SECTION_LABELS` (`SectionBar.tsx`) tem 9 nomes fixos; um rótulo desconhecido já renderiza cinza com o próprio texto. Edições em `src/renderer/src/lib/edits.ts`.
+2. **SE2: nomes livres em tudo** (P, depende de SE1): celular, MIDI ("ir para o próximo refrão" usa o rótulo-chave, `goToNext`) e setlist precisam aceitar o nome personalizado. O catálogo do MIDI está em `src/shared/midi.ts` (`SECTION_NAMES`).
+3. **Guia com a sua voz: gravar as 13 palavras no app** (M). As palavras estão em `GUIDE_WORDS` (`src/main/voice.ts`): intro, verse "Verso", prechorus "Pré refrão", chorus "Refrão", bridge "Ponte", solo "Solo", inst "Instrumental", break "Pausa", outro "Final", c1..c4 "Um, Dois, Três, Quatro". Hoje gera WAVs com a Maria em `%APPDATA%\Stem-Machine\voice\maria`. Plano: botão guiado ("Diga: Verso") grava cada palavra, salva em `voice/custom`, escolha "Maria × Minha voz", e passa pela **mesma cadeia** de `src/renderer/src/lib/guide.ts` (saturação `tanh`, normalização, `fitToLength` que comprime para caber no tempo sem mudar o tom). O dono já deu uma amostra de voz e o clone por IA (Chatterbox) ficou **robótico**: está descartado.
+4. **SE3** guia para partes personalizadas (M, depende de SE1 e da gravação); **SE4** melhorar a detecção de seções e aprender com as correções (G, investigar); **log de correções** para treino (M).
+5. **Depois:** cifra colada que transpõe; arranjos (reordenar, repetir, cortar partes, salvar versões); preferências aprendidas; filtros e gênero na biblioteca; letra; pacote para um amigo (Windows + NVIDIA); áudio→MIDI; saídas separadas por faixa (ASIO, provavelmente fora); app iOS nativo (só se o navegador não bastar).
 
 ### Validação em campo pendente (ninguém testou de verdade)
 

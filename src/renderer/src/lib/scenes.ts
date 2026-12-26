@@ -14,6 +14,62 @@ export function removeSong(songs: string[], i: number): string[] {
   return songs.filter((_, k) => k !== i)
 }
 
+// --- tom por linha do setlist (Scene.keys, paralelo a Scene.songs) ---
+
+// o array de tons sempre com o mesmo tamanho de `songs`: completa com null, corta o
+// que sobrou e joga fora valores inválidos; 0 vira null ("usa o tom salvo da música")
+export function sceneKeys(scene: Scene): (number | null)[] {
+  const raw = Array.isArray(scene.keys) ? scene.keys : []
+  return scene.songs.map((_, i) => {
+    const v = raw[i]
+    return Number.isInteger(v) && Math.abs(v as number) <= 12 && (v as number) !== 0 ? (v as number) : null
+  })
+}
+
+export function sceneKeyAt(scene: Scene, i: number): number | null {
+  return sceneKeys(scene)[i] ?? null
+}
+
+// só grava `keys` se alguma linha tiver tom próprio (setlist sem mudanças fica como era)
+function withKeys(scene: Scene, songs: string[], keys: (number | null)[]): Scene {
+  const aligned = songs.map((_, i) => keys[i] ?? null) // keys alinhado ao novo songs
+  const { keys: _dropped, ...rest } = scene // larga as keys velhas: abaixo só voltam se ainda houver
+  const next: Scene = { ...rest, songs }
+  return aligned.some((v) => v !== null) ? { ...next, keys: aligned } : next
+}
+
+export function sceneSetKey(scene: Scene, i: number, delta: number | null): Scene {
+  const keys = sceneKeys(scene)
+  if (i < 0 || i >= keys.length) return scene
+  keys[i] = delta !== null && Number.isInteger(delta) && Math.abs(delta) <= 12 && delta !== 0 ? delta : null
+  return withKeys(scene, scene.songs, keys)
+}
+
+export function sceneMoveSong(scene: Scene, i: number, delta: -1 | 1): Scene {
+  const j = i + delta
+  if (i < 0 || i >= scene.songs.length || j < 0 || j >= scene.songs.length) return scene
+  const songs = moveSong(scene.songs, i, delta)
+  const keys = sceneKeys(scene)
+  ;[keys[i], keys[j]] = [keys[j], keys[i]]
+  return withKeys(scene, songs, keys)
+}
+
+export function sceneRemoveSong(scene: Scene, i: number): Scene {
+  return withKeys(scene, removeSong(scene.songs, i), sceneKeys(scene).filter((_, k) => k !== i))
+}
+
+export function sceneAddSong(scene: Scene, videoId: string): Scene {
+  return withKeys(scene, [...scene.songs, videoId], sceneKeys(scene))
+}
+
+export function sceneMoveTo(scene: Scene, from: number, to: number): Scene {
+  if (from === to || from < 0 || to < 0 || from >= scene.songs.length || to >= scene.songs.length) return scene
+  const keys = sceneKeys(scene)
+  const [k] = keys.splice(from, 1)
+  keys.splice(to, 0, k)
+  return withKeys(scene, moveTo(scene.songs, from, to), keys)
+}
+
 // próxima/anterior dentro da cena, ignorando músicas que saíram da biblioteca;
 // null = chegou na ponta
 export function stepSong(scene: Scene, from: number, delta: -1 | 1, exists: (id: string) => boolean): number | null {
@@ -87,6 +143,7 @@ export interface SceneView {
   name: string
   index: number
   total: number
+  keyDelta: number | null // tom extra da linha atual (S5); null = usa o tom salvo da música
   songs: SceneSong[] // todas as músicas na ordem, para a gaveta do setlist
   onPrev?: () => void
   onNext?: () => void
