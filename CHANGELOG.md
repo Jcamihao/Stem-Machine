@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.13.0 — 2026-12-26
+
+- **Tom por música dentro do setlist (S5):** cada linha do setlist ganhou botões de Tom −/+. O tom extra vale só naquele setlist e não muda a mixagem da música; a linha mostra "Gm → Am" (tom salvo → tom no setlist). Abrir pelo setlist (Tocar, ◀ ▶, gaveta, avanço automático) aplica o tom do setlist depois de restaurar a mixagem salva — o setlist vence sempre.
+- Mexer no Tom dentro do player (PC, celular ou MIDI) com um setlist aberto grava na mixagem como antes e devolve a linha para "usa o tom salvo" — o tom ouvido continua o mesmo. "Redefinir mixagem" zera também o tom extra da linha.
+- O pad entre músicas entra no tom do setlist (tom salvo + diferença da linha). A gaveta do setlist no player e o "Próxima:" da barra também mostram o tom do setlist.
+- Dados: `Scene.keys` (paralelo a `songs`, salvo em `scenes.json` com validação; setlists antigos continuam válidos). Operações de mover/tirar/arrastar/duplicar mantêm os dois arrays alinhados — testes novos em `scripts/scenes-tests/` (28 casos).
+- Infra: o teste de página agora aceita `PUPPETEER_CORE` para trocar o caminho do puppeteer-core (o padrão apontava para uma pasta que não existe mais).
+
 ## 0.12.0 — 2026-11-05
 
 - **Metrônomo independente da música:** abrir ou trocar de música não para mais o metrônomo nem muda o BPM dele.

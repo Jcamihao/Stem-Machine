@@ -1,6 +1,6 @@
 # Roadmap do Stem-Machine
 
-Atualizado em **2026-11-05**, versão em desenvolvimento: **0.12.0**.
+Atualizado em **2026-12-26**, versão em desenvolvimento: **0.13.0**.
 
 Esta é a fonte de verdade das pendências de produto. Estimativas são apenas referência: P (pequeno), M (médio) e G (grande).
 
@@ -18,12 +18,12 @@ Esta é a fonte de verdade das pendências de produto. Estimativas são apenas r
 - Redesign das telas, tema escuro de estúdio (v2), e mixer por faixa no celular (volume, mudo e solo).
 - Controles rápidos no PC e no celular mesmo sem música aberta: metrônomo avulso com BPM manual, TAP tempo e pan; pad com pan; e PAN L/R.
 - Metrônomo e pad independentes da música, TAP medido no celular, botão "BPM da música" (acompanha a velocidade) e lado L / L+R / R de cada um no PAN L/R, no PC e no celular.
+- Tom específico por música dentro de um setlist, sem mudar a mixagem da biblioteca (**S5 concluído**, 0.13.0).
 
 ## Prioridade atual
 
 | Item | Esforço | Estado |
 |---|---:|---|
-| S5 — Tom específico por música dentro de um setlist, sem mudar a mixagem da biblioteca | P | a fazer |
 | SE1 — Criar parte personalizada, com nome livre, cor e intervalo marcado na barra | M | a fazer |
 | SE2 — Fazer nomes livres funcionarem no celular, MIDI e setlist | P | depende de SE1 |
 | Guia com a sua voz — gravar no app as 13 palavras da guia | M | a fazer |
