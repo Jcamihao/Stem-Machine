@@ -5,7 +5,8 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const crypto = require('crypto')
-const puppeteer = require('/home/caminhao/codeStage/PraiseApp/node_modules/puppeteer-core')
+// PUPPETEER_CORE troca o caminho quando o PraiseApp não está mais onde o padrão aponta
+const puppeteer = require(process.env.PUPPETEER_CORE || '/home/caminhao/codeStage/PraiseApp/node_modules/puppeteer-core')
 const { createFake, PIN } = require('./fake-server.cjs')
 
 const CHROME = process.env.CHROME || '/home/caminhao/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome'
