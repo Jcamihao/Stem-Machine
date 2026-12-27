@@ -1,6 +1,4 @@
-import type { BeatGrid, Section } from '../../../shared/types'
-
-const MIN_SECTION = 0.5 // segundos: uma seção nunca fica menor que isso
+import type { BeatGrid } from '../../../shared/types'
 
 const nearestIndex = (times: number[], t: number): number => {
   let best = 0
@@ -31,65 +29,15 @@ export function markDownbeat(grid: BeatGrid, at: number, wholeSong: boolean): Be
   return { ...grid, edited: true, downbeats: [...kept, ...marked] }
 }
 
-// move o começo da seção i (e o fim da anterior junto), sem deixar nenhuma minúscula
-export function moveBoundary(sections: Section[], i: number, t: number): Section[] {
-  if (i <= 0 || i >= sections.length) return sections
-  const lo = sections[i - 1].start + MIN_SECTION
-  const hi = sections[i].end - MIN_SECTION
-  const at = Math.max(lo, Math.min(hi, t))
-  return sections.map((s, k) => (k === i - 1 ? { ...s, end: at } : k === i ? { ...s, start: at } : s))
-}
+// os helpers de edição de seção vivem em shared/sections.ts desde 0.17.0 (o processo
+// principal também os usa para derivar o log de correções); reexportados para os imports
+// do player e dos testes continuarem iguais
+export {
+  moveBoundary,
+  splitAt,
+  mergeWithNext,
+  removeSection,
+  renameSection,
+  createSection
+} from '../../../shared/sections'
 
-// divide a seção que contém `t` em duas com o mesmo nome (depois é só renomear)
-export function splitAt(sections: Section[], t: number): Section[] {
-  const i = sections.findIndex((s) => t > s.start + MIN_SECTION && t < s.end - MIN_SECTION)
-  if (i < 0) return sections
-  const s = sections[i]
-  return [...sections.slice(0, i), { ...s, end: t }, { ...s, start: t }, ...sections.slice(i + 1)]
-}
-
-// junta a seção i com a seguinte (fica o nome da primeira)
-export function mergeWithNext(sections: Section[], i: number): Section[] {
-  if (i < 0 || i >= sections.length - 1) return sections
-  const merged = { ...sections[i], end: sections[i + 1].end }
-  return [...sections.slice(0, i), merged, ...sections.slice(i + 2)]
-}
-
-// exclui a seção i: o tempo dela vai para a anterior (ou para a seguinte, se for a primeira)
-export function removeSection(sections: Section[], i: number): Section[] {
-  if (sections.length <= 1 || i < 0 || i >= sections.length) return sections
-  if (i === 0) return [{ ...sections[1], start: sections[0].start }, ...sections.slice(2)]
-  return sections
-    .map((s, k) => (k === i - 1 ? { ...s, end: sections[i].end } : s))
-    .filter((_, k) => k !== i)
-}
-
-// renomear: color = null limpa a cor (voltou a chave fixa), string define, undefined mantém
-export function renameSection(sections: Section[], i: number, label: string, color?: string | null): Section[] {
-  return sections.map((s, k) => {
-    if (k !== i) return s
-    const next = { ...s, label }
-    if (color === null) delete next.color
-    else if (color !== undefined) next.color = color
-    return next
-  })
-}
-
-// cria uma parte [start, end] do zero tirando o tempo das partes cobertas
-// (a soma continua cobrindo a música toda; snap é responsabilidade de quem chama)
-export function createSection(sections: Section[], start: number, end: number, label: string, color?: string): Section[] {
-  if (end - start < MIN_SECTION) return sections
-  const out: Section[] = []
-  for (const s of sections) {
-    if (s.end <= start || s.start >= end) {
-      out.push(s)
-      continue
-    }
-    if (s.start < start) out.push({ ...s, end: start })
-    if (s.end > end) out.push({ ...s, start: end })
-  }
-  // entra cronologicamente: depois dos pedaços que terminam em `start`, antes dos que começam em `end`
-  const at = out.findIndex((s) => s.start >= end)
-  const made: Section = { start, end, label, ...(color ? { color } : {}) }
-  return at < 0 ? [...out, made] : [...out.slice(0, at), made, ...out.slice(at)]
-}

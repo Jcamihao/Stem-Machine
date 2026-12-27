@@ -1,6 +1,6 @@
 # Roadmap do Stem-Machine
 
-Atualizado em **2026-12-27**, versão em desenvolvimento: **0.16.0**.
+Atualizado em **2026-12-27**, versão em desenvolvimento: **0.17.0**.
 
 Esta é a fonte de verdade das pendências de produto. Estimativas são apenas referência: P (pequeno), M (médio) e G (grande).
 
@@ -26,13 +26,14 @@ Esta é a fonte de verdade das pendências de produto. Estimativas são apenas r
 
 | Item | Esforço | Estado |
 |---|---:|---|
-| SE4 — Melhorar detecção automática e aprender com correções | G | investigar depois de registrar correções |
-| Log de correções para treino | M | a fazer |
+| SE4c — melhorar a detecção com os dados do log | G | aguarda acumular correções reais |
 
 ## Seções e detecção
 
 | Item | Esforço | Estado |
 |---|---:|---|
+| SE4a — log de correções (`corrections.json` + `sections.raw.json`) | M | **concluído**, 0.17.0 |
+| SE4b — métricas do log (`scripts/sections-metrics/`) | S | **concluído**, 0.17.0 |
 | ~~Guia com a sua voz~~ | — | **cancelado** (a guia de voz foi removida, 0.16.0) |
 | ~~SE3 — Guia de voz para partes personalizadas~~ | — | **cancelado** (dependia da guia, removida em 0.16.0) |
 

@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.17.0 — 2026-12-27
+
+- **O app agora aprende com suas correções de partes** (SE4a): cada vez que você move um limite, divide, junta, renomeia ou cria uma parte, o save registra o que mudou em `corrections.json` na pasta da música, e a detecção original do modelo fica guardada em `sections.raw.json`. Nada muda na tela, nada sai da máquina — é o dado que vai mostrar (e alimentar) as melhorias de detecção (SE4c).
+- Detalhe do log: salvar de novo sem mudar nada não registra nada; **reanalisar as partes** guarda o novo resultado bruto e recomeça o log (as correções antigas se referiam à detecção antiga). Desfazer/refazer aparece como correção comum.
+- Para quem quiser ver o que já foi aprendido: `node scripts/sections-metrics/run.cjs %APPDATA%\Stem-Machine` mostra correções por música, se os limites corrigidos caíram no "1" do compasso e os renomeios mais frequentes (modelo diz X, você usa Y).
+
 ## 0.16.0 — 2026-12-27
 
 - **A guia de voz saiu do app** (decisão do dono): a voz que chamava as partes e contava os tempos (Maria / System.Speech) foi removida por completo — o stem "Guia", as falas, o botão e os comandos. Quem não usava ganhou uma faixa a menos na tela; quem usava, é só dizer que eu trago de volta (o histórico guarda tudo).
