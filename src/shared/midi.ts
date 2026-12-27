@@ -1,5 +1,7 @@
 // controle MIDI: interpretação das mensagens, catálogo de ações e validação do mapa.
-// Sem dependências, usado pelo renderer (escuta) e pelo main (valida o que grava)
+// Puro (só depende de shared/sections), usado pelo renderer (escuta) e pelo main (valida o que grava)
+
+import { customName } from './sections'
 
 export interface MidiMessage {
   kind: 'note' | 'cc'
@@ -70,7 +72,25 @@ export const MIDI_ACTIONS: MidiActionInfo[] = [
 ]
 
 const ACTION_IDS = new Set(MIDI_ACTIONS.map((a) => a.id))
-export const isMidiAction = (id: string): boolean => ACTION_IDS.has(id)
+
+// SE2: ação criada pelo usuário para "ir para o próximo" de uma parte personalizada
+// (id = next:txt:<nome>, o mesmo formato do label salvo nas seções)
+export const NEXT_CUSTOM_RE = /^next:txt:.{1,40}$/
+export const nextCustomId = (label: string): string => `next:${label}` // label já é "txt:<nome>"
+export const nextCustomName = (id: string): string | null => {
+  const name = customName(id.slice('next:'.length))
+  return name === null || !NEXT_CUSTOM_RE.test(id) ? null : name
+}
+
+export const isMidiAction = (id: string): boolean => ACTION_IDS.has(id) || NEXT_CUSTOM_RE.test(id)
+
+// nome da ação para a tela (as fixas vêm do catálogo; as personalizadas montam aqui)
+export function midiActionLabel(id: string): string | null {
+  const fixed = MIDI_ACTIONS.find((a) => a.id === id)
+  if (fixed) return fixed.label
+  const name = nextCustomName(id)
+  return name === null ? null : `Ir para o próximo: ${name} (personalizada)`
+}
 
 // mapa tecla -> ação vindo do disco ou da tela: só chaves válidas e ações que existem
 export function cleanMidiMap(raw: unknown): Record<string, string> {
@@ -78,7 +98,7 @@ export function cleanMidiMap(raw: unknown): Record<string, string> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
   for (const [key, action] of Object.entries(raw as Record<string, unknown>)) {
     const m = KEY_RE.exec(key)
-    if (m && Number(m[3]) <= 127 && typeof action === 'string' && ACTION_IDS.has(action)) out[key] = action
+    if (m && Number(m[3]) <= 127 && typeof action === 'string' && isMidiAction(action)) out[key] = action
     if (Object.keys(out).length >= 300) break
   }
   return out

@@ -19,7 +19,7 @@ export function actionToCommand(id: string): Command | null {
   if (id === 'toggle' || id === 'click' || id === 'loop' || id === 'nextSong' || id === 'prevSong') return { type: id }
   let m = /^section:(\d+)$/.exec(id)
   if (m) return { type: 'goToSection', index: Number(m[1]) - 1 }
-  m = /^next:(\w+)$/.exec(id)
+  m = /^next:(.+)$/.exec(id) // label: chave fixa ('chorus') ou personalizada ('txt:Fingerstyle')
   if (m) return { type: 'goToNext', label: m[1] }
   m = /^semitones:([+-]1)$/.exec(id)
   if (m) return { type: 'semitones', delta: Number(m[1]) }

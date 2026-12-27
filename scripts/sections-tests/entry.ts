@@ -77,5 +77,24 @@ eq('cobertura igual', cover(createSection(base, 5, 80, customLabel('Meio'))).len
 // sem cor: objeto sem a chave color
 eq('sem cor: sem a chave', createSection(base, 40, 50, customLabel('Y'))[2], { start: 40, end: 50, label: 'txt:Y' })
 
+// SE2: labelMatches casa nome fixo exato e nome livre sem o prefixo, sem diferenciar maiúscula
+import { labelMatches } from '../../src/shared/sections'
+import { actionToCommand } from '../../src/renderer/src/lib/midi'
+import { isMidiAction, cleanMidiMap, midiActionLabel, nextCustomId } from '../../src/shared/midi'
+
+eq('casa label exato', labelMatches('txt:Fingerstyle', 'txt:Fingerstyle'), true)
+eq('casa nome livre sem prefixo', labelMatches('txt:Fingerstyle', 'fingerstyle'), true)
+eq('fixo só casa exato', labelMatches('chorus', 'Chorus'), false)
+eq('fixo casa a chave', labelMatches('chorus', 'chorus'), true)
+eq('não casa nome errado', labelMatches('txt:Fingerstyle', 'ponte'), false)
+eq('comando MIDI do txt:', actionToCommand('next:txt:Fingerstyle'), { type: 'goToNext', label: 'txt:Fingerstyle' })
+eq('comando MIDI fixo continua', actionToCommand('next:chorus'), { type: 'goToNext', label: 'chorus' })
+eq('ação txt é válida', isMidiAction('next:txt:Fingerstyle'), true)
+eq('ação inventada não é válida', isMidiAction('next:zz'), false)
+eq('txt vazio não é válido', isMidiAction('next:txt:'), false)
+eq('mapa mantém a txt', cleanMidiMap({ 'note:1:60': 'next:txt:Ponte 2', 'note:1:61': 'next:zz' }), { 'note:1:60': 'next:txt:Ponte 2' })
+eq('nome da ação na tela', midiActionLabel('next:txt:Foo'), 'Ir para o próximo: Foo (personalizada)')
+eq('id da ação', nextCustomId(customLabel('Foo')), 'next:txt:Foo')
+
 declare const process: { stdout: { write(s: string): void } }
 process.stdout.write(JSON.stringify({ total, fail }))

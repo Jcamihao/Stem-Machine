@@ -1,11 +1,15 @@
-import { useEffect } from 'react'
-import { MIDI_ACTIONS, describeBinding } from '../../../shared/midi'
+import { useEffect, useState } from 'react'
+import { MIDI_ACTIONS, NEXT_CUSTOM_RE, SECTION_NAMES, describeBinding, midiActionLabel, nextCustomId, nextCustomName } from '../../../shared/midi'
+import { customLabel } from '../../../shared/sections'
 import { midi, useMidi } from '../lib/midi'
 import { SmIcon } from './SmIcon'
 
-// controle MIDI: lista de ações; "Aprender" espera a próxima tecla do controlador
+// controle MIDI: lista de ações; "Aprender" espera a próxima tecla do controlador.
+// SE2: em "Partes" dá para criar "ir para o próximo <nome>" de parte personalizada
 export function MidiPanel({ onClose }: { onClose: () => void }): React.ReactElement {
   const s = useMidi()
+  const [extra, setExtra] = useState<string[]>([]) // ids criados nesta abertura, ainda sem tecla
+  const [name, setName] = useState('')
   useEffect(() => {
     void midi.start()
     return () => midi.learn(null) // fechar o painel cancela um "aprender" pendente
@@ -13,6 +17,19 @@ export function MidiPanel({ onClose }: { onClose: () => void }): React.ReactElem
 
   const groups = [...new Set(MIDI_ACTIONS.map((a) => a.group))]
   const keysOf = (id: string): string[] => Object.entries(s.map).filter(([, a]) => a === id).map(([k]) => k)
+  // personalizadas já ligadas a uma tecla + as criadas agora
+  const customs = [...new Set([...Object.values(s.map).filter((a) => NEXT_CUSTOM_RE.test(a)), ...extra])]
+    .sort((a, b) => (nextCustomName(a) ?? '').localeCompare(nextCustomName(b) ?? ''))
+  const addCustom = (): void => {
+    const q = name.trim()
+    if (!q) return
+    // "Refrão" ou "chorus" caem na ação fixa; qualquer outro nome vira txt:
+    const low = q.toLowerCase()
+    const fixed = Object.entries(SECTION_NAMES).find(([, n]) => n.toLowerCase() === low)?.[0]
+    const id = fixed ?? (low in SECTION_NAMES ? `next:${low}` : nextCustomId(customLabel(q)))
+    if (!extra.includes(id)) setExtra([...extra, id])
+    setName('')
+  }
   const btn = 'no-drag inline-flex items-center gap-1.5 h-[30px] px-3 rounded-full bg-btn border border-ln3 text-[#e6e6e8] text-[12px] font-bold hover:bg-btn2'
   const connected = s.supported && !s.error && s.inputs.length > 0
 
@@ -73,6 +90,52 @@ export function MidiPanel({ onClose }: { onClose: () => void }): React.ReactElem
                   </div>
                 )
               })}
+              {group === 'Partes' &&
+                customs.map((id) => {
+                  const waiting = s.learning === id
+                  const keys = keysOf(id)
+                  return (
+                    <div key={id} className={`flex items-center gap-2.5 px-2.5 py-[7px] rounded-[10px] border ${waiting ? 'bg-acc/[0.08] border-acc/50' : 'bg-well border-ln'}`}>
+                      <span className="flex-1 min-w-0 text-[13px] font-semibold">{midiActionLabel(id)}</span>
+                      {keys.map((k) => (
+                        <span key={k} className="inline-flex items-center gap-1.5 h-[26px] pl-[9px] pr-1.5 rounded-[7px] bg-btn2 border border-ln4 font-mono text-[11px] font-semibold">
+                          {describeBinding(k)}
+                          <button onClick={() => midi.unbind(k)} title="Tirar esta tecla" className="no-drag text-mute hover:text-bad2 flex"><SmIcon name="x" size={13} stroke={2.6} /></button>
+                        </span>
+                      ))}
+                      <button
+                        onClick={() => midi.learn(waiting ? null : id)}
+                        className={`no-drag h-7 px-3 rounded-full text-[12px] font-bold border ${waiting ? 'bg-acc border-acc text-acc-ink animate-pulse' : 'bg-btn border-ln3 text-[#e6e6e8] hover:bg-btn2'}`}
+                      >
+                        {waiting ? 'Aperte a tecla…' : 'Aprender'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          for (const k of keys) midi.unbind(k)
+                          setExtra(extra.filter((x) => x !== id))
+                          if (s.learning === id) midi.learn(null)
+                        }}
+                        title="Apagar esta ação"
+                        className="no-drag w-7 h-7 rounded-lg bg-btn border border-ln3 text-bad2 grid place-items-center hover:bg-bad/15"
+                      >
+                        <SmIcon name="trash" size={13} stroke={2.6} />
+                      </button>
+                    </div>
+                  )
+                })}
+              {group === 'Partes' && (
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && addCustom()}
+                    maxLength={28}
+                    placeholder="Parte personalizada (ex.: Fingerstyle)…"
+                    className="no-drag flex-1 min-w-0 h-[30px] px-3 rounded-full bg-well border border-ln2 text-[12px] outline-none placeholder:text-dim focus:border-acc"
+                  />
+                  <button onClick={addCustom} disabled={!name.trim()} className={`${btn} disabled:opacity-40`}><SmIcon name="plus" size={13} stroke={2.6} /> Adicionar</button>
+                </div>
+              )}
             </div>
           ))}
         </div>
