@@ -24,8 +24,8 @@ interface Props {
   onOpenSettings: () => void
 }
 
-// click e guia não se escolhem: são gerados automaticamente (batidas e seções)
-const ALL_STEMS = PREFERRED_ORDER.filter((id) => id !== 'click' && id !== 'guide')
+// o click não se escolhe: é gerado automaticamente (batidas)
+const ALL_STEMS = PREFERRED_ORDER.filter((id) => id !== 'click')
 
 export function Home({
   hasSongs,

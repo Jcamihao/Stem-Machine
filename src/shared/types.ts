@@ -1,6 +1,6 @@
 import type { RemoteState, RemoteStatus, RemoteCommand, OutputSide } from './remote'
-// 'click' e 'guide' não vêm da separação: são gerados no player (batidas e seções)
-export type StemId = 'vocals' | 'drums' | 'bass' | 'other' | 'piano' | 'guitar' | 'click' | 'guide'
+// 'click' não vem da separação: é gerado no player (batidas). A guia de voz foi removida na 0.16.0
+export type StemId = 'vocals' | 'drums' | 'bass' | 'other' | 'piano' | 'guitar' | 'click'
 
 // which GPU vendor GPU acceleration targets: NVIDIA via CUDA torch (windows
 // + linux), AMD via ROCm torch (linux only)
@@ -40,7 +40,7 @@ export interface AppSettings {
   // aac (.m4a) is transcoded on export via the bundled ffmpeg. mp3 isn't an
   // option — the bundled ffmpeg is a minimal static build without libmp3lame
   exportFormat: 'wav' | 'aac'
-  // playback: click e guia em mono no canal L (retorno), música em mono no R (PA)
+  // playback: click em mono no canal L (retorno), música em mono no R (PA)
   outputSplit: boolean
   // pad contínuo (lib/pad.ts): 'synth' ou o id de um pad importado; tom 0 = C ... 11 = B
   padSource: string
@@ -249,8 +249,7 @@ export interface StemKitApi {
   getBeats(videoId: string): Promise<BeatGrid | null>
   analyzeBeats(videoId: string): Promise<BeatGrid>
   saveBeats(videoId: string, grid: BeatGrid): Promise<void>
-  saveGenerated(videoId: string, stem: 'click' | 'guide', wav: Uint8Array): Promise<void>
-  getGuideClips(): Promise<Record<string, Uint8Array>>
+  saveGenerated(videoId: string, stem: 'click', wav: Uint8Array): Promise<void>
   // nota do pad (0 = C ... 11 = B) para a música: tom dos acordes + transposição salva; null = sem acordes
   songPadKey(videoId: string): Promise<number | null>
   remoteStatus(): Promise<RemoteStatus>

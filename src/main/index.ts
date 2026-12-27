@@ -33,7 +33,6 @@ import { loadSettings, saveSettings } from './settings'
 import { loadSongs, removeSong, stemBuffers, stemsDir, stemsFor, mixWavPath, AUDIO_EXTENSIONS, loadBeats, saveBeats, loadSections, saveSections, loadChords, saveChords, loadMix, saveMix } from './library'
 import { startJob, startLocalJob, cancelJob, searchYouTube, analyzeBeats, addStems, analyzeSections, analyzeChords } from './pipeline'
 import { initUpdater } from './updater'
-import { guideClips } from './voice'
 import { loadScenes, saveScenes } from './scenes'
 import { initRemote } from './remote'
 import { listPads, importPad, updatePad, removePad, readPad } from './pads'
@@ -284,12 +283,11 @@ app.whenReady().then(async () => {
   // só músicas da biblioteca: o id vira caminho de pasta
   const inLibrary = (videoId: string): boolean => loadSongs().some((s) => s.videoId === videoId)
   ipcMain.handle('song:beats', (_e, videoId: string) => (inLibrary(videoId) ? loadBeats(videoId) : null))
-  // click e guia são gerados no player; viram stems/<nome>.wav na hora de exportar
+  // o click é gerado no player; vira stems/click.wav na hora de exportar
   ipcMain.handle('generated:save', (_e, videoId: string, stem: string, wav: Uint8Array) => {
-    if (!inLibrary(videoId) || !['click', 'guide'].includes(stem)) throw new Error('Invalid stem')
+    if (!inLibrary(videoId) || stem !== 'click') throw new Error('Invalid stem')
     writeFileSync(join(stemsDir(videoId), `${stem}.wav`), Buffer.from(wav))
   })
-  ipcMain.handle('voice:clips', () => guideClips())
   ipcMain.handle('song:padkey', (_e, videoId: string) => {
     if (!inLibrary(videoId)) return null
     const chords = loadChords(videoId)
@@ -386,7 +384,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('stems:export-all', async (_e, videoId: string) => {
     const song = loadSongs().find((s) => s.videoId === videoId)
     const dir = stemsDir(videoId)
-    const generated = ['click', 'guide'].filter((name) => existsSync(join(dir, `${name}.wav`)))
+    const generated = ['click'].filter((name) => existsSync(join(dir, `${name}.wav`)))
     const list = [...stemsFor(song), ...generated]
     for (const name of list) {
       if (!existsSync(join(dir, `${name}.wav`))) throw new Error(`Missing stem ${name}`)

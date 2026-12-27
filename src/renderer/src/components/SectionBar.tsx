@@ -4,7 +4,7 @@ import type { Section } from '../../../shared/types'
 import { CUSTOM_COLORS, colorForName, customLabel, customName, isCustomLabel, sectionColor } from '../../../shared/sections'
 import { createSection, mergeWithNext, moveBoundary, removeSection, renameSection, snapTo, splitAt } from '../lib/edits'
 
-// nomes em português (a guia de voz fala em português)
+// nomes em português
 export const SECTION_LABELS: Record<string, { name: string; color: string }> = {
   intro: { name: 'Intro', color: '#8a8a92' },
   verse: { name: 'Verso', color: '#3d8bff' },

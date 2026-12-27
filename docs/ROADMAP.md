@@ -1,6 +1,6 @@
 # Roadmap do Stem-Machine
 
-Atualizado em **2026-12-26**, versão em desenvolvimento: **0.15.0**.
+Atualizado em **2026-12-27**, versão em desenvolvimento: **0.16.0**.
 
 Esta é a fonte de verdade das pendências de produto. Estimativas são apenas referência: P (pequeno), M (médio) e G (grande).
 
@@ -26,15 +26,15 @@ Esta é a fonte de verdade das pendências de produto. Estimativas são apenas r
 
 | Item | Esforço | Estado |
 |---|---:|---|
-| Guia com a sua voz — gravar no app as 13 palavras da guia | M | a fazer |
+| SE4 — Melhorar detecção automática e aprender com correções | G | investigar depois de registrar correções |
+| Log de correções para treino | M | a fazer |
 
 ## Seções e detecção
 
 | Item | Esforço | Estado |
 |---|---:|---|
-| SE3 — Guia de voz para partes com nome personalizado | M | depende de SE1 e da gravação da voz |
-| SE4 — Melhorar detecção automática e aprender com correções | G | investigar depois de registrar correções |
-| Log de correções para treino | M | a fazer |
+| ~~Guia com a sua voz~~ | — | **cancelado** (a guia de voz foi removida, 0.16.0) |
+| ~~SE3 — Guia de voz para partes personalizadas~~ | — | **cancelado** (dependia da guia, removida em 0.16.0) |
 
 ## Depois
 
@@ -61,4 +61,4 @@ Esta é a fonte de verdade das pendências de produto. Estimativas são apenas r
 
 - Não perseguir 12 stems: não há modelo aberto confiável para as separações desejadas.
 - Não usar GPU em nuvem: a execução local atende sem custo recorrente.
-- Não usar clone de voz por IA para a guia: o resultado foi robótico; a direção é gravar a própria voz.
+- **A guia de voz foi removida do app (2026-12-27, 0.16.0)**: o dono decidiu tirar a funcionalidade inteira (Maria + projeto de gravar a própria voz). Cancela "Guia com a sua voz" e SE3. O PAN L/R continua: click no L, música no R.

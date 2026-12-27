@@ -20,7 +20,7 @@ const api: StemKitApi = {
   analyzeBeats: (videoId) => ipcRenderer.invoke('beats:analyze', videoId),
   saveBeats: (videoId, grid) => ipcRenderer.invoke('beats:save', videoId, grid),
   saveGenerated: (videoId, stem, wav) => ipcRenderer.invoke('generated:save', videoId, stem, wav),
-  getGuideClips: () => ipcRenderer.invoke('voice:clips'),
+  
   songPadKey: (videoId) => ipcRenderer.invoke('song:padkey', videoId),
   remoteStatus: () => ipcRenderer.invoke('remote:status'),
   remoteSetEnabled: (on) => ipcRenderer.invoke('remote:set-enabled', on),

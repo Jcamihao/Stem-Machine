@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.16.0 — 2026-12-27
+
+- **A guia de voz saiu do app** (decisão do dono): a voz que chamava as partes e contava os tempos (Maria / System.Speech) foi removida por completo — o stem "Guia", as falas, o botão e os comandos. Quem não usava ganhou uma faixa a menos na tela; quem usava, é só dizer que eu trago de volta (o histórico guarda tudo).
+- O que muda de concreto: o mixer perde a faixa "Guia"; o **PAN L/R** continua igual, agora só com o click no canal L ("Click no L, música no R"); exportar deixa de gerar `guide.wav`.
+- Compatibilidade: músicas e mixagens antigas que têm a faixa guia carregam normalmente — a referência antiga é ignorada na carga do mix, nada quebra. Os WAVs da Maria em `%APPDATA%\Stem-Machine\voice` ficam onde estão; pode apagar à mão para liberar espaço.
+- Por baixo: `voice.ts`/`guide.ts` apagados; `sectionEntry` (usada pelo salto de parte) foi para `lib/edits.ts`; `StemId` perde `'guide'`; `parseMix` limpa referências antigas.
+
 ## 0.15.0 — 2026-12-26
 
 - **Nomes livres no MIDI (SE2):** o painel MIDI ganhou, no grupo "Partes", o campo "Parte personalizada…" — você digita o nome (ex.: "Fingerstyle"), cria a ação "Ir para o próximo: Fingerstyle (personalizada)" e aprende uma tecla para ela, igual às fixas. Digitar um dos 9 nomes conhecidos ("Refrão", "chorus"…) usa a ação fixa.
