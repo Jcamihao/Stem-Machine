@@ -3,10 +3,9 @@ import { createPortal } from 'react-dom'
 import type { AppSettings, BeatGrid, ChordMap, Section, SectionMap, Song, StemId } from '../../../shared/types'
 import { engine, decodePayload, isAudible, renderClick, type BufferMap } from '../lib/engine'
 import { encodeWav } from '../lib/wav'
-import { decodeGuideClips, renderGuide, sectionEntry, type GuideClips } from '../lib/guide'
+import { markDownbeat, sectionEntry } from '../lib/edits'
 import { nextDownbeat } from '../lib/jump'
 import { registerCommandHandler, runCommand, type Command } from '../lib/commands'
-import { markDownbeat } from '../lib/edits'
 import { fmtTime } from '../lib/format'
 import { buildStemMeta, STEM_INFO } from '../lib/stems'
 import { StudioHeader, type MenuItem } from './studio/StudioHeader'
@@ -54,20 +53,7 @@ function getDecoded(song: Song): Promise<BufferCacheMap> {
 }
 
 const SEPARABLE: StemId[] = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other']
-const GENERATED: StemId[] = ['click', 'guide']
-
-// falas da guia: geradas/decodificadas uma vez por sessão
-let guideClipsPromise: Promise<GuideClips> | null = null
-function loadGuideClips(): Promise<GuideClips> {
-  guideClipsPromise ??= window.stemkit
-    .getGuideClips()
-    .then(decodeGuideClips)
-    .catch((err) => {
-      guideClipsPromise = null
-      throw err
-    })
-  return guideClipsPromise
-}
+const GENERATED: StemId[] = ['click']
 
 /* ½×: fica uma batida sim, outra não, mantendo todo "1" do compasso;
    2×: acrescenta uma batida no meio de cada intervalo */
@@ -271,7 +257,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
         setTuningHz(mix.tuningHz)
         setClickFactor(mix.clickFactor as ClickFactor)
         // o motor guarda pan/EQ da música anterior: zera o que não veio salvo
-        for (const id of [...Object.keys(decoded), 'click', 'guide'] as StemId[]) {
+        for (const id of [...Object.keys(decoded), 'click'] as StemId[]) {
           engine.setPan(id, mix.pans[id] ?? 0)
           const eq = mix.eqs[id] ?? FLAT_EQ
           engine.setEq(id, eq.low, eq.mid, eq.high)
@@ -413,52 +399,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
     // buffers fica fora das dependências: o próprio click mudaria buffers e geraria de novo
   }, [beats, clickFactor, decoding, speed, buffersKey])
 
-  // guia de voz como stem: precisa das batidas e das seções
-  const [guideError, setGuideError] = useState<string | null>(null)
-  useEffect(() => {
-    if (decoding) return
-    const list = sections?.sections
-    if (!beats || !list?.length) {
-      engine.setStemBuffer('guide', null)
-      setBuffers((prev) => {
-        if (!prev.guide) return prev
-        const { guide: _drop, ...rest } = prev
-        return rest
-      })
-      return
-    }
-    const stemDuration = Math.max(
-      0,
-      ...Object.entries(buffers)
-        .filter(([id, b]) => !GENERATED.includes(id as StemId) && b)
-        .map(([, b]) => b!.duration)
-    )
-    if (stemDuration <= 0) return
-    let cancelled = false
-    setGuideError(null)
-    loadGuideClips()
-      .then((clips) => {
-        if (cancelled) return
-        // na velocidade escolhida: seções e batidas no tempo do buffer; a voz fica natural
-        const scaledGrid = {
-          ...beats,
-          bpm: beats.bpm * speed,
-          beats: beats.beats.map((t) => t / speed),
-          downbeats: beats.downbeats.map((t) => t / speed)
-        }
-        const scaledSections = list.map((x) => ({ ...x, start: x.start / speed, end: x.end / speed }))
-        const guide = renderGuide(scaledSections, scaledGrid, clips, stemDuration / speed)
-        engine.setStemBuffer('guide', guide)
-        setBuffers((prev) => ({ ...prev, guide }))
-        setVols((prev) => ('guide' in prev ? prev : { ...prev, guide: 1 }))
-      })
-      .catch((err) => {
-        if (!cancelled) setGuideError(err instanceof Error ? err.message : String(err))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [beats, sections, decoding, speed, buffersKey])
+  // guia de voz removida na 0.16.0: as seções continuam servindo o click e o salto de parte
 
   useEffect(() => {
     if (!playing) return
@@ -602,7 +543,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   }, [song.videoId])
 
   // edição das seções (mover, dividir, juntar, excluir, renomear): salva e marca
-  // o mapa como editado; a guia se refaz sozinha porque depende de `sections`
+  // o mapa como editado
   // desfazer/refazer das correções: guarda só o que cada ação mudou (as batidas
   // no "marcar o 1", as seções nas edições), como estava antes
   type Snapshot =
@@ -636,7 +577,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   }, [flash])
 
   /* "marcar o 1": a batida mais próxima da posição atual vira o "1" (daqui em diante
-     ou na música toda). Salva a grade; click e guia se refazem porque dependem de `beats` */
+     ou na música toda). Salva a grade; o click se refaz porque depende de `beats` */
   const markOne = useCallback(
     (wholeSong: boolean): void => {
       if (!beats) return
@@ -790,7 +731,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
         // só faixas que existem nesta música; o celular manda 0..2, o máximo de cada faixa limita
         const meta = stemMeta.find((m) => m.id === c.id)
         if (!meta) return false
-        const max = meta.id === 'click' || meta.id === 'guide' ? 2 : 1
+        const max = meta.id === 'click' ? 2 : 1
         setVols((prev) => ({ ...prev, [meta.id]: Math.max(0, Math.min(max, c.value)) }))
         return true
       }
@@ -869,9 +810,9 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
     setAddPick(new Set())
   }
 
-  // click e guia só existem em memória: viram stems/<nome>.wav antes de exportar
+  // o click só existe em memória: vira stems/click.wav antes de exportar
   const saveGenerated = useCallback(
-    async (stem: 'click' | 'guide'): Promise<void> => {
+    async (stem: 'click'): Promise<void> => {
       const buffer = buffers[stem]
       if (buffer) await window.stemkit.saveGenerated(song.videoId, stem, encodeWav(buffer))
     },
@@ -881,7 +822,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   const exportStem = useCallback(
     (stem: string): void => {
       void (async () => {
-        if (stem === 'click' || stem === 'guide') await saveGenerated(stem)
+        if (stem === 'click') await saveGenerated(stem)
         await window.stemkit.exportStem(song.videoId, stem)
       })()
     },
@@ -891,7 +832,6 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   const exportAllStems = useCallback((): void => {
     void (async () => {
       await saveGenerated('click')
-      await saveGenerated('guide')
       await window.stemkit.exportAllStems(song.videoId)
     })()
   }, [song.videoId, saveGenerated])
@@ -999,7 +939,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
         id: m.id,
         label: m.label,
         volume: vols[m.id] ?? 1,
-        max: m.id === 'click' || m.id === 'guide' ? 2 : 1,
+        max: m.id === 'click' ? 2 : 1,
         muted: mutes.has(m.id),
         soloed: solos.has(m.id)
       })),
@@ -1061,7 +1001,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
       onClick: () => void window.stemkit.setSettings({ sectionSwitch: sectionSwitch === 'bar' ? 'now' : 'bar' })
     },
     {
-      label: outputSplit ? 'Saída L/R: ligada (desligar)' : 'Saída L/R: click e guia no L, música no R',
+      label: outputSplit ? 'Saída L/R: ligada (desligar)' : 'Saída L/R: metrônomo no L, música no R',
       onClick: () => void window.stemkit.setSettings({ outputSplit: !outputSplit })
     },
     { label: 'Desfazer (Ctrl+Z)', onClick: undo },
@@ -1083,7 +1023,6 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
     chordsError && `Acordes: ${chordsError}`,
     clickError && `Metrônomo: ${clickError}`,
     sectionsError && `Seções: ${sectionsError}`,
-    guideError && `Guia: ${guideError}`,
     decodeError
   ].filter(Boolean) as string[]
 
@@ -1202,7 +1141,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
                     muted={mutes.has(meta.id)}
                     soloed={solos.has(meta.id)}
                     volume={vols[meta.id] ?? 1}
-                    maxVolume={meta.id === 'click' || meta.id === 'guide' ? 2 : 1}
+                    maxVolume={meta.id === 'click' ? 2 : 1}
                     pan={pans[meta.id] ?? 0}
                     eq={eqs[meta.id] ?? FLAT_EQ}
                     onEq={(eq) => setEqs((prev) => ({ ...prev, [meta.id]: eq }))}

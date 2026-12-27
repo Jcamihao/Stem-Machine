@@ -26,7 +26,7 @@ export type Command =
   | { type: 'metronomeBpm'; value: number }
   | { type: 'metronomeTap' }
   | { type: 'metronomePan'; value: number }
-  | { type: 'outputSplit' } // click/guia no L, música no R
+  | { type: 'outputSplit' } // click no L, música no R
   | { type: 'nextSong' }
   | { type: 'prevSong' }
   | { type: 'openSong'; id: string } // abre uma música da biblioteca (celular)

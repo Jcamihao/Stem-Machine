@@ -57,6 +57,10 @@ const record = <T>(v: unknown, pick: (x: unknown) => T | null): Record<string, T
 // valida o que veio do disco (arquivo editado/corrompido não pode quebrar o player)
 export function parseMix(raw: MixState | null): MixInput {
   const r: MixState = raw && typeof raw === 'object' ? raw : {}
+  // mix.json antigos podem guardar a faixa 'guide' (guia de voz, removida na 0.16.0): ignora
+  for (const k of ['vols', 'pans', 'eqs'] as const) if (r[k] && 'guide' in (r[k] as object)) delete (r[k] as Record<string, unknown>).guide
+  if (Array.isArray(r.mutes)) r.mutes = r.mutes.filter((x) => x !== 'guide')
+  if (Array.isArray(r.solos)) r.solos = r.solos.filter((x) => x !== 'guide')
   const list = (v: unknown): Set<string> => new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
   const clickFactor = r.clickFactor === 0.5 || r.clickFactor === 2 ? r.clickFactor : 1
   return {

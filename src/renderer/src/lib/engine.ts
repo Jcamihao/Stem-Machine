@@ -21,10 +21,10 @@ export async function decodePayload(
   return out
 }
 
-// click e guia continuam tocando quando outro stem está em solo; só o M os desliga
+// o click continua tocando quando outro stem está em solo; só o M o desliga
 export function isAudible(id: StemId, mutes: Set<StemId>, solos: Set<StemId>): boolean {
   if (mutes.has(id)) return false
-  if (id === 'click' || id === 'guide') return true
+  if (id === 'click') return true
   return solos.size === 0 || solos.has(id)
 }
 
@@ -55,7 +55,7 @@ export function renderClick(
   return out
 }
 
-const isCue = (id: StemId): boolean => id === 'click' || id === 'guide'
+const isCue = (id: StemId): boolean => id === 'click'
 
 export class StemEngine {
   private ctx: AudioContext | null = null
@@ -67,7 +67,7 @@ export class StemEngine {
   private eqs: Partial<Record<StemId, [BiquadFilterNode, BiquadFilterNode, BiquadFilterNode]>> = {}
   private master: GainNode | null = null
   /* roteamento: cada faixa -> volume -> pan -> barramento de música ou de
-     click/guia (cue). Música: velocidade nas próprias faixas (playbackRate,
+     click (cue). Música: velocidade nas próprias faixas (playbackRate,
      instantâneo) e um corretor de tom em tempo real (Signalsmith Stretch) que
      desfaz a mudança de tom da velocidade e aplica transposição/afinação. Cue:
      gerado já na velocidade certa, atrasado pela latência do corretor.
@@ -78,7 +78,7 @@ export class StemEngine {
   private wet: GainNode | null = null
   private cueDelay: DelayNode | null = null
   private stretch: (AudioNode & Record<string, any>) | null = null
-  private stretchLatency = 0 // segundos; o atraso do click/guia acompanha
+  private stretchLatency = 0 // segundos; o atraso do click acompanha
   private normalOut: GainNode | null = null
   private splitOut: GainNode | null = null
   private split = false
@@ -124,7 +124,7 @@ export class StemEngine {
       const musicOut = ctx.createGain()
       this.dry.connect(musicOut)
       this.wet.connect(musicOut)
-      // click/guia: entrada -> atraso (latência do corretor) -> saídas
+      // click: entrada -> atraso (latência do corretor) -> saídas
       this.cueIn = ctx.createGain()
       this.cueDelay = ctx.createDelay(1)
       this.cueIn.connect(this.cueDelay)
@@ -211,7 +211,7 @@ export class StemEngine {
     this.splitOut.gain.value = this.split ? 1 : 0
   }
 
-  // liga/desliga a saída L/R (click + guia no L, música no R)
+  // liga/desliga a saída L/R (click no L, música no R)
   setOutputSplit(on: boolean): void {
     this.split = on
     this.applyOutputMode()
@@ -323,7 +323,7 @@ export class StemEngine {
       const gain = this.getGain(id)
       const src = ctx.createBufferSource()
       src.buffer = buf
-      // música toca no ritmo escolhido; click/guia já vêm gerados nele (tempo / rate)
+      // música toca no ritmo escolhido; o click já vem gerado nele (tempo / rate)
       const k = isCue(id) ? this.rate : 1
       if (!isCue(id)) src.playbackRate.value = this.rate
       if (this.looping()) {
@@ -402,7 +402,7 @@ export class StemEngine {
     return raw
   }
 
-  // duração da música: só as faixas separadas (click/guia são gerados no ritmo)
+  // duração da música: só as faixas separadas (o click é gerado no ritmo)
   trackDuration(): number {
     let d = 0
     for (const [id, buf] of Object.entries(this.buffers)) {

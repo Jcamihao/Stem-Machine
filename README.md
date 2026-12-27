@@ -20,9 +20,9 @@ O processamento acontece no computador. Não há conta, chave de API, telemetria
 - Toca stems sincronizados com volume, mute, solo, pan e EQ por faixa.
 - Exporta uma faixa ou todas em WAV; AAC/M4A é opcional nas configurações.
 - Detecta batidas, BPM, seções e acordes; seções e acordes podem ser corrigidos manualmente.
-- Tem click sincronizado, loop A–B, mudança de tom e velocidade em tempo real e guia de voz das seções.
+- Tem click sincronizado, loop A–B, mudança de tom e velocidade em tempo real.
 - Mantém um pad contínuo, sintetizado ou importado, com tom, volume, brilho, pan e transição configuráveis.
-- Oferece saída **PAN L/R**: metrônomo e guia no canal esquerdo para o retorno; música em mono no direito para o PA.
+- Oferece saída **PAN L/R**: metrônomo no canal esquerdo para o retorno; música em mono no direito para o PA.
 - Permite criar cenas/setlists, reorganizar músicas, pular diretamente para uma faixa e preparar a próxima com tom e BPM visíveis.
 - Aceita controladores MIDI com modo “Aprender”.
 - Inclui controle remoto na rede local pelo celular: transporte, partes, tom, BPM, click, pad, PAN L/R, setlist, biblioteca e adicionar músicas por link ou arquivo.
