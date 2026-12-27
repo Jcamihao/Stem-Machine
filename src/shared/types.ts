@@ -168,11 +168,13 @@ export interface BeatGrid {
 }
 
 // seções detectadas (python/sections.py); label: intro, verse, chorus, bridge,
-// solo, inst, break, outro. `edited` marca que o usuário corrigiu à mão
+// solo, inst, break, outro — ou "txt:<nome livre>" para parte personalizada (SE1)
 export interface Section {
   start: number
   end: number
   label: string
+  // cor da parte personalizada (hex "#rrggbb"); as 9 chaves fixas têm cor própria
+  color?: string
 }
 
 export interface SectionMap {

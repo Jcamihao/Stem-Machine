@@ -27,6 +27,7 @@ import type { SceneView } from '../lib/scenes'
 import { SetlistDrawer } from './SetlistDrawer'
 import * as remote from '../lib/remote'
 import { SECTION_NAMES } from '../../../shared/midi'
+import { customName } from '../../../shared/sections'
 import { buildMix, parseMix } from '../lib/mix'
 
 export type ClickFactor = 0.5 | 1 | 2
@@ -979,7 +980,13 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
 
   // celular: publica o estado (o servidor repassa à página). A posição vem do posRef
   const remoteSections = useMemo(
-    () => (sections?.sections ?? []).map((x) => ({ label: x.label, name: SECTION_NAMES[x.label] ?? x.label, start: x.start, end: x.end })),
+    () =>
+      (sections?.sections ?? []).map((x) => ({
+        label: x.label,
+        name: customName(x.label) ?? SECTION_NAMES[x.label] ?? x.label,
+        start: x.start,
+        end: x.end
+      })),
     [sections]
   )
   const remoteBpm = beats && beats.bpm > 0 ? Math.round(beats.bpm * clickFactor * speed) : null
