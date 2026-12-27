@@ -30,7 +30,8 @@ import {
   getStatus
 } from './env'
 import { loadSettings, saveSettings } from './settings'
-import { loadSongs, removeSong, stemBuffers, stemsDir, stemsFor, mixWavPath, AUDIO_EXTENSIONS, loadBeats, saveBeats, loadSections, saveSections, loadChords, saveChords, loadMix, saveMix } from './library'
+import { loadSongs, removeSong, stemBuffers, stemsDir, stemsFor, mixWavPath, AUDIO_EXTENSIONS, loadBeats, saveBeats, loadSections, saveSections, appendSectionCorrections, loadChords, saveChords, loadMix, saveMix } from './library'
+import { deriveSectionOps } from '../shared/sections'
 import { startJob, startLocalJob, cancelJob, searchYouTube, analyzeBeats, addStems, analyzeSections, analyzeChords } from './pipeline'
 import { initUpdater } from './updater'
 import { loadScenes, saveScenes } from './scenes'
@@ -327,7 +328,12 @@ app.whenReady().then(async () => {
   })
   ipcMain.handle('sections:save', (_e, videoId: string, map: SectionMap) => {
     if (!inLibrary(videoId)) throw new Error('Song not found')
+    const prev = loadSections(videoId)
     saveSections(videoId, map)
+    // SE4a: o log nasce aqui, derivando o que mudou — qualquer caminho que salva
+    // fica registrado, sem cada botão de edição precisar saber do log
+    const ops = deriveSectionOps(prev?.sections ?? [], map.sections)
+    if (ops.length) appendSectionCorrections(videoId, { at: new Date().toISOString(), ops })
   })
   ipcMain.handle('beats:save', (_e, videoId: string, grid: BeatGrid) => {
     if (!inLibrary(videoId)) throw new Error('Song not found')

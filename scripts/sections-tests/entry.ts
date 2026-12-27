@@ -96,5 +96,41 @@ eq('mapa mantém a txt', cleanMidiMap({ 'note:1:60': 'next:txt:Ponte 2', 'note:1
 eq('nome da ação na tela', midiActionLabel('next:txt:Foo'), 'Ir para o próximo: Foo (personalizada)')
 eq('id da ação', nextCustomId(customLabel('Foo')), 'next:txt:Foo')
 
+// --- SE4a: deriveSectionOps (log de correções) ---
+import { moveBoundary, splitAt, mergeWithNext, removeSection, deriveSectionOps } from '../../src/shared/sections'
+
+const base3: Section[] = [
+  { start: 0, end: 30, label: 'intro' },
+  { start: 30, end: 60, label: 'verse' },
+  { start: 60, end: 90, label: 'chorus' }
+]
+
+eq('nada mudou → sem ops', deriveSectionOps(base3, base3.map((s) => ({ ...s }))), [])
+eq('move', deriveSectionOps(base3, moveBoundary(base3, 1, 33.5)), [{ op: 'move', i: 1, from: 30, to: 33.5 }])
+eq(
+  'move além do limite ainda é move (clamp)',
+  deriveSectionOps(base3, moveBoundary(base3, 1, 999)),
+  [{ op: 'move', i: 1, from: 30, to: 59.5 }]
+)
+eq('split', deriveSectionOps(base3, splitAt(base3, 75)), [{ op: 'split', i: 2, at: 75 }])
+eq('merge', deriveSectionOps(base3, mergeWithNext(base3, 0)), [{ op: 'merge', i: 0 }])
+// remover do meio = juntar à anterior (indistinguível; ver comentário em shared/sections.ts)
+eq('remove do meio deriva como merge', deriveSectionOps(base3, removeSection(base3, 1)), [{ op: 'merge', i: 0 }])
+eq('remove da primeira tem op próprio', deriveSectionOps(base3, removeSection(base3, 0)), [
+  { op: 'remove', i: 0, label: 'intro' }
+])
+eq('rename', deriveSectionOps(base3, renameSection(base3, 1, 'prechorus')), [
+  { op: 'rename', i: 1, from: 'verse', to: 'prechorus' }
+])
+eq('só cor → color', deriveSectionOps(base3, renameSection(base3, 1, 'verse', '#123456')), [{ op: 'color', i: 1 }])
+eq('create', deriveSectionOps(base3, createSection(base3, 35, 55, 'txt:Break')), [
+  { op: 'create', start: 35, end: 55, label: 'txt:Break' }
+])
+// duas mudanças de uma vez (undo/redo pode fazer isso): nenhuma das 7 formas reproduz → rewrite
+const twoMoves = moveBoundary(moveBoundary(base3, 1, 33.5), 2, 66)
+eq('mudança dupla → rewrite', deriveSectionOps(base3, twoMoves).map((o) => o.op), ['rewrite'])
+eq('rewrite carrega o snapshot', deriveSectionOps(base3, twoMoves)[0].sections, twoMoves)
+eq('sem mapa anterior → rewrite', deriveSectionOps([], base3).map((o) => o.op), ['rewrite'])
+
 declare const process: { stdout: { write(s: string): void } }
 process.stdout.write(JSON.stringify({ total, fail }))
