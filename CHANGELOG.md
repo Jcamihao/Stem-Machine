@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.14.0 — 2026-12-26
+
+- **Parte personalizada (SE1):** as partes do player agora aceitam nome livre e cor. Botão direito numa parte → "Nome personalizado…" → digite (ex.: "Fingerstyle") e escolha uma de 8 cores. Sem cor escolhida, a cor vem do nome (o mesmo nome dá sempre na mesma cor).
+- **Criar parte do zero:** botão direito → "Criar parte aqui…" marca o início no ponto atual; um clique na barra marca o fim (os dois grudam no "1" do click; Esc cancela). A parte nova tira o tempo de onde estava — a música continua coberta inteira, sem buraco.
+- Digitar um dos 9 nomes conhecidos ("Refrão", "Verso"…) volta para a chave fixa e limpa a cor — o celular e o MIDI continuam reconhecendo essas.
+- Por baixo: rótulo personalizado é salvo como `txt:<nome>` (o mesmo padrão dos acordes digitados) e a cor vai no `sections.json`. O celular já mostra o nome sem o prefixo. Testes novos: `scripts/sections-tests/` (21 casos).
+
 ## 0.13.0 — 2026-12-26
 
 - **Tom por música dentro do setlist (S5):** cada linha do setlist ganhou botões de Tom −/+. O tom extra vale só naquele setlist e não muda a mixagem da música; a linha mostra "Gm → Am" (tom salvo → tom no setlist). Abrir pelo setlist (Tocar, ◀ ▶, gaveta, avanço automático) aplica o tom do setlist depois de restaurar a mixagem salva — o setlist vence sempre.

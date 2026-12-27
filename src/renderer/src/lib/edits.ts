@@ -56,5 +56,32 @@ export function removeSection(sections: Section[], i: number): Section[] {
     .filter((_, k) => k !== i)
 }
 
-export const renameSection = (sections: Section[], i: number, label: string): Section[] =>
-  sections.map((s, k) => (k === i ? { ...s, label } : s))
+// renomear: color = null limpa a cor (voltou a chave fixa), string define, undefined mantém
+export function renameSection(sections: Section[], i: number, label: string, color?: string | null): Section[] {
+  return sections.map((s, k) => {
+    if (k !== i) return s
+    const next = { ...s, label }
+    if (color === null) delete next.color
+    else if (color !== undefined) next.color = color
+    return next
+  })
+}
+
+// cria uma parte [start, end] do zero tirando o tempo das partes cobertas
+// (a soma continua cobrindo a música toda; snap é responsabilidade de quem chama)
+export function createSection(sections: Section[], start: number, end: number, label: string, color?: string): Section[] {
+  if (end - start < MIN_SECTION) return sections
+  const out: Section[] = []
+  for (const s of sections) {
+    if (s.end <= start || s.start >= end) {
+      out.push(s)
+      continue
+    }
+    if (s.start < start) out.push({ ...s, end: start })
+    if (s.end > end) out.push({ ...s, start: end })
+  }
+  // entra cronologicamente: depois dos pedaços que terminam em `start`, antes dos que começam em `end`
+  const at = out.findIndex((s) => s.start >= end)
+  const made: Section = { start, end, label, ...(color ? { color } : {}) }
+  return at < 0 ? [...out, made] : [...out.slice(0, at), made, ...out.slice(at)]
+}

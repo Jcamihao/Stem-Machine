@@ -16,7 +16,9 @@ Documento para um agente de código (Codex) continuar o projeto. Escrito em 2026
 
 ## 2. Estado do repositório
 
-**Branch de trabalho** (atualizado em 2026-12-26): branch atual `feat/s5-tom-setlist`, tipo feat, base `develop`, ainda não enviada ao remoto ao terminar este item — ao fechar, merge `--no-ff` em `develop`, push da `develop` e apagar a branch. `master` = produção (deploy do dono), `develop` = testes. Convenção de commit: prefixo `feat:`/`fix:`/`test:`/`chore:` com descrição curta em português.
+**Branch de trabalho** (atualizado em 2026-12-26): SE1 fechado; após o merge, `develop` = ambiente de testes e a próxima demanda abre `feat/<nome>` (ou `fix/<nome>`) a partir dela. `master` = produção (deploy do dono), merge só a pedido explícito. Convenção de commit: prefixo `feat:`/`fix:`/`test:`/`chore:` com descrição curta em português.
+
+**SE1 concluído em 0.14.0 (2026-12-26):** parte personalizada. Rótulo livre salvo como `txt:<nome>` no campo `label` (padrão dos acordes `txt:`), cor opcional no `Section` (sem cor: estável pelo nome via `shared/sections.ts`). Criar do zero: menu de contexto da `SectionBar` → "Criar parte aqui…" (início no ponto atual, um clique marca o fim, tudo grudado no "1"). Digitar um dos 9 nomes conhecidos volta para a chave fixa (`fixedKey`). `createSection`/`renameSection` em `lib/edits.ts`; testes em `scripts/sections-tests/` (21). **Pendente de SE1 para o SE2**: celular mostra o nome mas ainda não edita; MIDI `goToNext` só conhece as 9 chaves; guia de voz fica muda em partes `txt:` (é o SE3). **Validação em campo pendente**: usar a barra com áudio real.
 
 **S5 concluído em 0.13.0 (2026-12-26):** tom por linha do setlist. `Scene.keys` (paralelo a `songs`) guarda a diferença em semitons da linha; abrir pelo setlist aplica `mix.semitones + keys[i]` (o setlist vence sempre, decisão do dono); mexer no tom no player grava na mixagem e zera a linha; o autosave da mixagem desconta o delta do setlist para não poluir `mix.json`; pad entre músicas usa o tom do setlist. Testes: `scripts/scenes-tests/run.cjs` (28). **Validação em campo pendente**: ouvir a transposição com áudio real.
 
