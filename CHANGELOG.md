@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.15.0 — 2026-12-26
+
+- **Nomes livres no MIDI (SE2):** o painel MIDI ganhou, no grupo "Partes", o campo "Parte personalizada…" — você digita o nome (ex.: "Fingerstyle"), cria a ação "Ir para o próximo: Fingerstyle (personalizada)" e aprende uma tecla para ela, igual às fixas. Digitar um dos 9 nomes conhecidos ("Refrão", "chorus"…) usa a ação fixa.
+- O "ir para o próximo" reconhece a parte personalizada pelo nome, com ou sem o prefixo interno e sem diferenciar maiúscula. A ação vale para qualquer música que tenha uma parte com aquele nome.
+- Celular: as partes personalizadas já apareciam com o nome limpo desde a 0.14.0 (a página não mudou nada aqui). No setlist não havia parte nenhuma para acertar — o item "setlist" do SE2 não tinha superfície, ficou como está.
+- Testes: +13 casos no `scripts/sections-tests/` (comando MIDI, validação do mapa e casamento de nome).
+
 ## 0.14.0 — 2026-12-26
 
 - **Parte personalizada (SE1):** as partes do player agora aceitam nome livre e cor. Botão direito numa parte → "Nome personalizado…" → digite (ex.: "Fingerstyle") e escolha uma de 8 cores. Sem cor escolhida, a cor vem do nome (o mesmo nome dá sempre na mesma cor).

@@ -26,3 +26,11 @@ export function sectionColor(label: string, color?: string): string | null {
   if (name === null) return null
   return color ?? colorForName(name)
 }
+
+// SE2: "ir para o próximo <nome>" casa o label exato ou o nome livre sem o prefixo,
+// sem diferenciar maiúscula (o nome digitado no MIDI pode não ter o acento exato)
+export function labelMatches(label: string, want: string): boolean {
+  if (label === want) return true
+  const name = customName(label)
+  return name !== null && name.toLowerCase() === want.trim().toLowerCase()
+}

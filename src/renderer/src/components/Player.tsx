@@ -27,7 +27,7 @@ import type { SceneView } from '../lib/scenes'
 import { SetlistDrawer } from './SetlistDrawer'
 import * as remote from '../lib/remote'
 import { SECTION_NAMES } from '../../../shared/midi'
-import { customName } from '../../../shared/sections'
+import { customName, labelMatches } from '../../../shared/sections'
 import { buildMix, parseMix } from '../lib/mix'
 
 export type ClickFactor = 0.5 | 1 | 2
@@ -819,7 +819,8 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
       case 'goToNext': {
         const list = sections?.sections ?? []
         const here = list.findIndex((s) => posRef.current >= s.start && posRef.current < s.end)
-        const next = list.findIndex((s, i) => i > here && s.label === c.label)
+        // nome fixo ('chorus') ou personalizado ('txt:Fingerstyle' / 'Fingerstyle') — SE2
+        const next = list.findIndex((s, i) => i > here && labelMatches(s.label, c.label))
         if (next < 0) return false
         goToSection(next)
         return true
