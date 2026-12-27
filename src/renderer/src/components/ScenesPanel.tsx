@@ -1,9 +1,20 @@
 import { useRef, useState } from 'react'
 import type { Scene, Song } from '../../../shared/types'
+import { keyName } from '../../../shared/key'
 import { SmIcon } from './SmIcon'
-import { copyName, filterSongs, fmtTotal, moveSong, moveTo, newSceneId, removeSong, todayName } from '../lib/scenes'
+import { copyName, filterSongs, fmtTotal, newSceneId, sceneAddSong, sceneKeyAt, sceneKeys, sceneMoveSong, sceneMoveTo, sceneRemoveSong, sceneSetKey, todayName } from '../lib/scenes'
 
-export type SongMeta = Record<string, { bpm: number | null; key: string | null; keyShift: string | null }>
+export type SongMeta = Record<
+  string,
+  {
+    bpm: number | null
+    key: string | null
+    keyShift: string | null
+    keyTonic: number | null
+    keyMinor: boolean | null
+    keyShiftSemi: number
+  }
+>
 
 interface Props {
   songs: Song[]
@@ -52,6 +63,13 @@ export function ScenesPanel({ songs, scenes, meta, autoAdvance, padBetween, onSa
     const rest = scenes.filter((s) => s.id !== scene.id)
     onSave(rest)
     setSelectedId(rest[0]?.id ?? null)
+  }
+  const duplicate = (): void => {
+    if (!scene) return
+    // cópia fiel: mesma ordem e mesmos tons de linha
+    const copy: Scene = { ...scene, id: newSceneId(), name: copyName(scene.name, scenes.map((s) => s.name)), keys: sceneKeys(scene) }
+    onSave([...scenes, copy])
+    setSelectedId(copy.id)
   }
   const playable = scene ? scene.songs.filter((id) => byId.has(id)).length : 0
   const total = scene ? scene.songs.reduce((sum, id) => sum + (byId.get(id)?.duration ?? 0), 0) : 0
@@ -113,7 +131,7 @@ export function ScenesPanel({ songs, scenes, meta, autoAdvance, padBetween, onSa
                     maxLength={80}
                     className="no-drag flex-1 min-w-0 h-11 px-1 rounded-[10px] border border-transparent hover:border-ln2 focus:border-acc bg-transparent text-[22px] font-extrabold outline-none"
                   />
-                  <button onClick={() => add(scenes, copyName(scene.name, scenes.map((s) => s.name)), [...scene.songs])} title="Cria uma cópia para ajustar" className={btn}>
+                  <button onClick={duplicate} title="Cria uma cópia para ajustar" className={btn}>
                     <SmIcon name="copy" size={16} /> Duplicar
                   </button>
                   <button onClick={() => onPlay(scene)} disabled={playable === 0} className="no-drag inline-flex items-center gap-2 h-9 px-4 rounded-full bg-acc text-acc-ink text-[13px] font-extrabold hover:bg-acc2 disabled:bg-[#3a2117] disabled:text-[#7a4a35]">
@@ -144,7 +162,7 @@ export function ScenesPanel({ songs, scenes, meta, autoAdvance, padBetween, onSa
                         return (
                           <button
                             key={s.videoId}
-                            onClick={() => update({ songs: [...scene.songs, s.videoId] })}
+                            onClick={() => update(sceneAddSong(scene, s.videoId))}
                             title="Adicionar ao setlist"
                             className="no-drag flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] bg-well hover:bg-chip text-left"
                           >
@@ -180,7 +198,7 @@ export function ScenesPanel({ songs, scenes, meta, autoAdvance, padBetween, onSa
                             }}
                             onDrop={(e) => {
                               e.preventDefault()
-                              if (dragFrom.current !== null) update({ songs: moveTo(scene.songs, dragFrom.current, i) })
+                              if (dragFrom.current !== null) update(sceneMoveTo(scene, dragFrom.current, i))
                               dragFrom.current = null
                               setDrag(null)
                             }}
@@ -188,7 +206,7 @@ export function ScenesPanel({ songs, scenes, meta, autoAdvance, padBetween, onSa
                               dragFrom.current = null
                               setDrag(null)
                             }}
-                            className={`grid grid-cols-[18px_24px_minmax(0,1fr)_110px_52px_52px_100px] gap-2.5 items-center px-2.5 py-2 rounded-[10px] border cursor-grab ${
+                            className={`grid grid-cols-[18px_24px_minmax(0,1fr)_118px_58px_52px_52px_96px] gap-2.5 items-center px-2.5 py-2 rounded-[10px] border cursor-grab ${
                               dragging ? 'bg-btn2 border-acc opacity-60' : drag && drag.over === i ? 'bg-well border-acc/60' : 'bg-well border-ln'
                             }`}
                           >
@@ -197,17 +215,37 @@ export function ScenesPanel({ songs, scenes, meta, autoAdvance, padBetween, onSa
                             <span className={`truncate text-[14px] font-bold ${song ? '' : 'text-dim italic font-medium'}`}>{song ? song.title : 'Música removida da biblioteca'}</span>
                             {song ? (
                               <>
-                                <span className={`font-mono text-[12px] font-semibold ${m?.keyShift?.includes('→') ? 'text-vio2' : 'text-[#d6d6da]'}`} title="Tom (com a transposição salva)">{m?.keyShift ?? '–'}</span>
+                                {(() => {
+                                  // tom da linha: tom salvo (keyShift) + diferença do setlist; ex.: "Gm → Am"
+                                  const delta = sceneKeyAt(scene, i)
+                                  const base = m?.keyShift ?? null
+                                  const target =
+                                    delta !== null && m && m.keyTonic !== null && base !== null
+                                      ? keyName({ tonic: m.keyTonic, minor: m.keyMinor === true }, m.keyShiftSemi + delta)
+                                      : null
+                                  return (
+                                    <span
+                                      className={`truncate font-mono text-[12px] font-semibold ${target ? 'text-vio2' : delta !== null ? 'text-vio2' : m?.keyShift?.includes('→') ? 'text-vio2' : 'text-[#d6d6da]'}`}
+                                      title={target ? `Tom do setlist (a música sozinha é ${base})` : 'Tom (com a transposição salva)'}
+                                    >
+                                      {target ? `${base} → ${target}` : (base ?? '–')}
+                                    </span>
+                                  )
+                                })()}
+                                <span className="flex gap-1">
+                                  <button onClick={() => update(sceneSetKey(scene, i, (sceneKeyAt(scene, i) ?? 0) - 1))} disabled={!m?.keyShift} title="Baixar o tom nesta linha do setlist (a mixagem da música não muda)" className="no-drag w-[26px] h-7 rounded-lg bg-btn border border-ln3 text-[#d6d6da] grid place-items-center hover:bg-btn2 disabled:opacity-30"><SmIcon name="minus" size={12} stroke={2.6} /></button>
+                                  <button onClick={() => update(sceneSetKey(scene, i, (sceneKeyAt(scene, i) ?? 0) + 1))} disabled={!m?.keyShift} title="Subir o tom nesta linha do setlist (a mixagem da música não muda)" className="no-drag w-[26px] h-7 rounded-lg bg-btn border border-ln3 text-[#d6d6da] grid place-items-center hover:bg-btn2 disabled:opacity-30"><SmIcon name="plus" size={12} stroke={2.6} /></button>
+                                </span>
                                 <span className="font-mono text-[12px] font-semibold text-[#d6d6da]">{m?.bpm ? Math.round(m.bpm) : '–'}</span>
                                 <span className="font-mono text-[12px] text-sub">{fmtDur(song.duration)}</span>
                               </>
                             ) : (
-                              <><span /><span /><span /></>
+                              <><span /><span /><span /><span /></>
                             )}
                             <span className="flex gap-1 justify-end">
-                              <button onClick={() => update({ songs: moveSong(scene.songs, i, -1) })} disabled={i === 0} title="Subir" className="no-drag w-7 h-7 rounded-lg bg-btn border border-ln3 text-[#d6d6da] grid place-items-center hover:bg-btn2 disabled:opacity-30"><SmIcon name="cu" size={13} stroke={2.6} /></button>
-                              <button onClick={() => update({ songs: moveSong(scene.songs, i, 1) })} disabled={i === scene.songs.length - 1} title="Descer" className="no-drag w-7 h-7 rounded-lg bg-btn border border-ln3 text-[#d6d6da] grid place-items-center hover:bg-btn2 disabled:opacity-30"><SmIcon name="cd" size={13} stroke={2.6} /></button>
-                              <button onClick={() => update({ songs: removeSong(scene.songs, i) })} title="Tirar do setlist" className="no-drag w-7 h-7 rounded-lg bg-btn border border-ln3 text-bad2 grid place-items-center hover:bg-bad/15"><SmIcon name="x" size={13} stroke={2.6} /></button>
+                              <button onClick={() => update(sceneMoveSong(scene, i, -1))} disabled={i === 0} title="Subir" className="no-drag w-7 h-7 rounded-lg bg-btn border border-ln3 text-[#d6d6da] grid place-items-center hover:bg-btn2 disabled:opacity-30"><SmIcon name="cu" size={13} stroke={2.6} /></button>
+                              <button onClick={() => update(sceneMoveSong(scene, i, 1))} disabled={i === scene.songs.length - 1} title="Descer" className="no-drag w-7 h-7 rounded-lg bg-btn border border-ln3 text-[#d6d6da] grid place-items-center hover:bg-btn2 disabled:opacity-30"><SmIcon name="cd" size={13} stroke={2.6} /></button>
+                              <button onClick={() => update(sceneRemoveSong(scene, i))} title="Tirar do setlist" className="no-drag w-7 h-7 rounded-lg bg-btn border border-ln3 text-bad2 grid place-items-center hover:bg-bad/15"><SmIcon name="x" size={13} stroke={2.6} /></button>
                             </span>
                           </div>
                         )

@@ -16,7 +16,21 @@ Documento para um agente de código (Codex) continuar o projeto. Escrito em 2026
 
 ## 2. Estado do repositório
 
-**Reconciliado em 2026-11-04 (versão 0.11.0).** O trabalho local (controles rápidos 0.10.x) foi mesclado com o `origin/main` (redesign "tema escuro de estúdio" e mixer por faixa no celular), sem perder nada de nenhum lado. Verificado: `npm run typecheck` limpo nos dois projetos, `npm run build`, suíte da página (98/98), suíte do servidor (53 de 54 em uma rodada, 12/12 e 11/12 na suíte de regressão em rodadas seguidas: **um teste de tempo é instável**, ver abaixo), e o app instalado e aberto escondido com um celular simulado exercitando os comandos dos dois lados (19/19). **Ainda não foi feito `push`**: peça ao dono.
+**Branch de trabalho** (atualizado em 2026-12-27): `feat/log-correcoes-secoes` (SE4a/SE4b, 0.17.0) fecha com merge na `develop` e é apagada em seguida; `master` intocada. A próxima demanda abre `feat/<nome>` (ou `fix/<nome>`) a partir da `develop`. `master` = produção (deploy do dono), merge só a pedido explícito. Convenção de commit: prefixo `feat:`/`fix:`/`test:`/`chore:` com descrição curta em português.
+
+**Guia de voz REMOVIDA em 0.16.0 (2026-12-27, decisão do dono):** apagados `src/main/voice.ts` (TTS Maria) e `src/renderer/src/lib/guide.ts`; o stem `guide` saiu de `StemId`, do mixer, do celular, da exportação e do PAN L/R (que continua: click no L, música no R). `sectionEntry` (usada pelo salto de parte) foi para `lib/edits.ts`; `parseMix` ignora referências antigas a `guide` no `mix.json`, então mixagens antigas carregam sem quebrar. Cancela "Guia com a sua voz" e SE3. Os WAVs da Maria em `%APPDATA%\Stem-Machine\voice\maria` ficam no disco; apagar é decisão do dono.
+
+**SE1 concluído em 0.14.0 (2026-12-26):** parte personalizada. Rótulo livre salvo como `txt:<nome>` no campo `label` (padrão dos acordes `txt:`), cor opcional no `Section` (sem cor: estável pelo nome via `shared/sections.ts`). Criar do zero: menu de contexto da `SectionBar` → "Criar parte aqui…" (início no ponto atual, um clique marca o fim, tudo grudado no "1"). Digitar um dos 9 nomes conhecidos volta para a chave fixa (`fixedKey`). `createSection`/`renameSection` em `lib/edits.ts`; testes em `scripts/sections-tests/` (21). **Validação em campo pendente**: usar a barra com áudio real.
+
+**SE4a/SE4b concluídos em 0.17.0 (2026-12-27):** o app registra correções de partes para melhorar a detecção depois. Como funciona: (1) ao detectar, `analyzeSections` (`pipeline.ts`) grava `sections.raw.json` (resultado bruto do modelo) e zera `corrections.json` da música; (2) cada `sections:save` (`index.ts`) compara o mapa anterior com o novo e deriva os ops com `deriveSectionOps` (`shared/sections.ts`) — a derivação TESTA os helpers de edição (move/split/merge/remove/rename/create) reproduzindo `next` a partir de `prev`; o que reproduz é o op registrado; nada reproduz (mudança dupla, ex.: undo/redo em cadeia) → op `rewrite` com snapshot; (3) os helpers puros de edição moram em `shared/sections.ts` desde 0.17.0 (antes em `lib/edits.ts`, que agora só reexporta — a derive roda no processo principal). Observações: remover parte do meio é indistinguível de juntar à anterior (mesmo resultado) e aparece como `merge`; reanálise recomeça o log (correções valem contra o raw atual). Métricas: `node scripts/sections-metrics/run.cjs <pasta-de-dados> [videoId]` — correções por música, medianas de deslocamento, % dos moves que caíram num "1" da grade, matriz de renomeios. Testes da deriva: `scripts/sections-tests/` (47). **SE4c** (melhorias guiadas pelos dados: encaixar limites no "1", regras de renomeio, junções) aguarda acumular uso real.
+
+**SE2 concluído em 0.15.0 (2026-12-26):** nomes livres no MIDI. `MidiPanel` cria a ação `next:txt:<nome>` ("Parte personalizada…" no grupo Partes); `isMidiAction`/`cleanMidiMap` aceitam esse id; `actionToCommand` soltou o regex (`^next:(.+)$`); o `goToNext` do player casa com `labelMatches` (exato ou nome livre sem prefixo, sem diferenciar maiúscula). Celular já mostrava o nome limpo (0.14.0); setlist não tem partes. Testes: `scripts/sections-tests/` (34). **Pendente**: MIDI com hardware de verdade.
+
+**Ambiente de testes (2026-12-26):** o cache do Playwright foi limpo num reinício. A suíte de página roda com `CHROME=$HOME/.cache/ms-playwright/chromium-1161/chrome-linux/chrome` e `PUPPETEER_CORE=/tmp/pptr24/node_modules/puppeteer-core` (puppeteer-core 24; o Chrome 161 quebrou `Input.dispatchTouchEvent`). Os caminhos padrão de `page.test.cjs` estão mortos nesta máquina.
+
+**S5 concluído em 0.13.0 (2026-12-26):** tom por linha do setlist. `Scene.keys` (paralelo a `songs`) guarda a diferença em semitons da linha; abrir pelo setlist aplica `mix.semitones + keys[i]` (o setlist vence sempre, decisão do dono); mexer no tom no player grava na mixagem e zera a linha; o autosave da mixagem desconta o delta do setlist para não poluir `mix.json`; pad entre músicas usa o tom do setlist. Testes: `scripts/scenes-tests/run.cjs` (28). **Validação em campo pendente**: ouvir a transposição com áudio real.
+
+**Reconciliado em 2026-11-04 (versão 0.11.0).** O trabalho local (controles rápidos 0.10.x) foi mesclado com o `origin/main` (redesign "tema escuro de estúdio" e mixer por faixa no celular), sem perder nada de nenhum lado. Verificado na época: `npm run typecheck` limpo, `npm run build`, suítes verdes.
 
 Pendências conhecidas desta reconciliação:
 - **Teste instável:** `slowloris: pedido JSON que não completa em 10 s é cortado` (`scripts/remote-tests/server/regress.test.cjs`) exige corte entre 9 s e 13 s, mas o servidor às vezes corta aos ~7,7 s. A proteção vale em qualquer caso; a janela do teste é estreita demais. Alargue o limite inferior.
@@ -24,20 +38,20 @@ Pendências conhecidas desta reconciliação:
 
 ## 3. O que o app é
 
-App desktop Electron para músico: separa faixas (stems) de uma música e oferece um "estúdio" para tocar junto (multitrack com click, guia de voz, pad, loop, tom e velocidade). Fork pessoal do StemKit (MIT, danielravina/stemkit), hoje independente.
+App desktop Electron para músico: separa faixas (stems) de uma música e oferece um "estúdio" para tocar junto (multitrack com click, pad, loop, tom e velocidade). Fork pessoal do StemKit (MIT, danielravina/stemkit), hoje independente.
 
 - **Stack:** Electron 33 + React + TypeScript + Tailwind (electron-vite, electron-builder). Python em processos filhos, dentro de um venv do app.
-- **Instalado no Windows do dono em** `C:\Users\johnm\OneDrive\Documentos\Stem-Machine` (pasta portátil, atalho no Menu Iniciar). **Dados em** `%APPDATA%\Stem-Machine` (`songs/`, `library.json`, `settings.json`, `scenes.json`, `models/`, `venv/`, `sections-lib/`, `chords-lib/`, `pads/`, `voice/`, `uploads/` temporária).
+- **Instalado no Windows do dono em** `C:\Users\johnm\OneDrive\Documentos\Stem-Machine` (pasta portátil, atalho no Menu Iniciar). **Dados em** `%APPDATA%\Stem-Machine` (`songs/`, `library.json`, `settings.json`, `scenes.json`, `models/`, `venv/`, `sections-lib/`, `chords-lib/`, `pads/`, `voice/` legado da guia removida, `uploads/` temporária).
 - **Máquina:** WSL2 sobre Windows 11, RTX 5060 de 8 GB (a separação usa a GPU). O terminal do WSL tem `ELECTRON_RUN_AS_NODE=1` definido: ao abrir o Electron use `env -u ELECTRON_RUN_AS_NODE`.
-- **Motores:** separação Demucs/RoFormer; batidas `beat_this` com DBN (`python/beats.py`); seções `all-in-one-infer` (`python/sections.py`); acordes da rede ISMIR 2019 de music-x-lab (`python/chords.py`, `python/vendor/chordrec`); tom e velocidade em tempo real com Signalsmith Stretch (WASM em AudioWorklet); guia de voz com o TTS do Windows (Maria).
-- **Áudio:** motor Web Audio em `src/renderer/src/lib/engine.ts`. Por faixa: volume → EQ de 3 bandas → pan → barramento de música ou de "cue" (click e guia). Modo **PAN L/R** põe click e guia no canal L e música (e pad) no R. O salto de parte é agendado no relógio do áudio (`engine.scheduleJump`, cai exato no "1" do compasso).
+- **Motores:** separação Demucs/RoFormer; batidas `beat_this` com DBN (`python/beats.py`); seções `all-in-one-infer` (`python/sections.py`); acordes da rede ISMIR 2019 de music-x-lab (`python/chords.py`, `python/vendor/chordrec`); tom e velocidade em tempo real com Signalsmith Stretch (WASM em AudioWorklet).
+- **Áudio:** motor Web Audio em `src/renderer/src/lib/engine.ts`. Por faixa: volume → EQ de 3 bandas → pan → barramento de música ou de "cue" (click). Modo **PAN L/R** põe o click no canal L e música (e pad) no R. O salto de parte é agendado no relógio do áudio (`engine.scheduleJump`, cai exato no "1" do compasso).
 - **Canal único de comandos:** `src/renderer/src/lib/commands.ts` (`runCommand`, `registerCommandHandler`). Teclado, MIDI e celular chamam os mesmos comandos. O `Player.tsx` é o hub grande (estado, mixagem, atalhos).
 
 ## 4. O que já foi feito (resumo; detalhes e datas em `CHANGELOG.md` e no git)
 
 - Separação local, busca/links do YouTube, importação de áudio; adicionar faixa depois sem reenviar a música.
 - Player: mixagem por faixa, EQ, pan, solo, mute, velocidade e transposição em tempo real, exportação WAV/AAC, **mixagem salva por música** (`mix.json`).
-- Click inteligente (batidas e "1" do compasso detectados), loop A–B, seções automáticas e editáveis (mover limite, dividir, juntar, remover, renomear entre 9 nomes fixos), acordes, tom da música, guia de voz (Maria) que chama a parte 2 compassos antes e conta no tempo.
+- Click inteligente (batidas e "1" do compasso detectados), loop A–B, seções automáticas e editáveis (mover limite, dividir, juntar, remover, renomear entre 9 nomes fixos), acordes e tom da música. (A guia de voz Maria foi removida em 0.16.0.)
 - **Pad** sintetizado ou importado (transposição por velocidade de leitura, detecção do tom do arquivo pelo nome ou pelo áudio), pad automático entre músicas.
 - **Troca de parte na virada do compasso**, loop da parte atual pelo celular/MIDI.
 - **Setlist** (antes "Cenas"): "Setlist de hoje", busca, duplicar, arrastar, tom/BPM/duração por linha, total, gaveta ao vivo no player, "Próxima: título · tom · BPM", avanço automático opcional. **S4 (setlist no celular) já está marcado como concluído** no ROADMAP local.
@@ -47,19 +61,11 @@ App desktop Electron para músico: separa faixas (stems) de uma música e oferec
 
 ## 5. O que falta (fonte de verdade: `docs/ROADMAP.md`)
 
-Ordem de prioridade do dono:
+Ordem de prioridade do dono (S5 foi entregue em 0.13.0, 2026-12-26 — tom por linha do setlist, decisão tomada: o tom do setlist vence sempre):
 
-1. **S5: tom específico por música dentro de um setlist** (P). Proposta de design (o dono **ainda não aprovou**; apresente e espere o "pode"):
-   - `Scene` ganha `keys?: (number | null)[]`, um array **paralelo** a `songs` com a diferença em semitons daquele setlist; `null` ou ausente = usa o tom salvo na mixagem da música. Setlist antigo continua valendo.
-   - `moveSong`, `removeSong`, `moveTo`, duplicar e a limpeza em `src/main/scenes.ts` precisam manter os dois arrays alinhados (testes unitários).
-   - Cada linha do painel ganha Tom −/+ mostrando "Gm → Am". `library:meta` precisa devolver a tônica e o modo (hoje só `key` e `keyShift` como texto).
-   - Abrir uma música **pelo setlist** (Tocar, ◀ ▶, gaveta, celular) aplica o tom do setlist **depois** de restaurar a mixagem salva, sem apagá-la. Mudar o tom no player **dentro de um setlist** grava naquela linha (e na mixagem, como hoje). O pad entre músicas usa o tom do setlist (`song:padkey` recebe os semitons).
-   - Decisão pendente do dono: o tom do setlist **vence** sempre (recomendado) ou o tom salvo da música vence.
-2. **SE1: parte personalizada** (M): nome livre, cor escolhida, criar do zero marcando início e fim na barra. Hoje `SECTION_LABELS` (`SectionBar.tsx`) tem 9 nomes fixos; um rótulo desconhecido já renderiza cinza com o próprio texto. Edições em `src/renderer/src/lib/edits.ts`.
-3. **SE2: nomes livres em tudo** (P, depende de SE1): celular, MIDI ("ir para o próximo refrão" usa o rótulo-chave, `goToNext`) e setlist precisam aceitar o nome personalizado. O catálogo do MIDI está em `src/shared/midi.ts` (`SECTION_NAMES`).
-4. **Guia com a sua voz: gravar as 13 palavras no app** (M). As palavras estão em `GUIDE_WORDS` (`src/main/voice.ts`): intro, verse "Verso", prechorus "Pré refrão", chorus "Refrão", bridge "Ponte", solo "Solo", inst "Instrumental", break "Pausa", outro "Final", c1..c4 "Um, Dois, Três, Quatro". Hoje gera WAVs com a Maria em `%APPDATA%\Stem-Machine\voice\maria`. Plano: botão guiado ("Diga: Verso") grava cada palavra, salva em `voice/custom`, escolha "Maria × Minha voz", e passa pela **mesma cadeia** de `src/renderer/src/lib/guide.ts` (saturação `tanh`, normalização, `fitToLength` que comprime para caber no tempo sem mudar o tom). O dono já deu uma amostra de voz e o clone por IA (Chatterbox) ficou **robótico**: está descartado.
-5. **SE3** guia para partes personalizadas (M, depende de SE1 e da gravação); **SE4** melhorar a detecção de seções e aprender com as correções (G, investigar); **log de correções** para treino (M).
-6. **Depois:** cifra colada que transpõe; arranjos (reordenar, repetir, cortar partes, salvar versões); preferências aprendidas; filtros e gênero na biblioteca; letra; pacote para um amigo (Windows + NVIDIA); áudio→MIDI; saídas separadas por faixa (ASIO, provavelmente fora); app iOS nativo (só se o navegador não bastar).
+1. ~~SE1 parte personalizada~~ (0.14.0), ~~SE2 nomes livres no MIDI~~ (0.15.0), ~~remover a guia de voz~~ (0.16.0), ~~SE4a log de correções~~ e ~~SE4b métricas~~ (0.17.0).
+2. **SE4c — melhorar a detecção com os dados do log** (G): rodar `scripts/sections-metrics/` depois de semanas de uso real e decidir as melhorias (encaixar limites no "1", regras de renomeio, junções automáticas). O candidato com régua pronta é o snap no "1": se "% dos moves que caíram num 1" for alto, fazer.
+3. **Depois:** cifra colada que transpõe; arranjos (reordenar, repetir, cortar partes, salvar versões); preferências aprendidas; filtros e gênero na biblioteca; letra; pacote para um amigo (Windows + NVIDIA); áudio→MIDI; saídas separadas por faixa (ASIO, provavelmente fora); app iOS nativo (só se o navegador não bastar).
 
 ### Validação em campo pendente (ninguém testou de verdade)
 
@@ -94,7 +100,7 @@ Ordem de prioridade do dono:
 - **Não perseguir 12 stems:** não há modelo aberto confiável para violão×guitarra, solo×base, teclado×piano. Só existem abertos: voz principal×backing (Mel-RoFormer Karaoke) e peças da bateria (DrumSep).
 - **Sem GPU em nuvem** (AWS, Colab): a RTX local resolve sem custo; o YouTube bloqueia downloads a partir de servidores.
 - **Sem app iOS nativo por enquanto:** o controle pelo navegador cobre o uso ao vivo sem Apple ID, sem expiração de 7 dias e sem xtool.
-- **Guia de voz:** gravar a própria voz, não clonar por IA.
+- **Guia de voz:** removida do app em 0.16.0 (2026-12-27, decisão do dono). Não clonar por IA continua valendo se um dia voltar.
 - **BS-RoFormer SW** foi testado e **não adotado** (o dono ouviu chimbal vazando na guitarra).
 - O ambiente de voz do experimento (`~/.cache/stemmachine-voice`, cerca de 3 GB) pode ser apagado a pedido do dono.
 

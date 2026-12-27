@@ -255,9 +255,9 @@ export function Settings({ settings, gpu, gpuVendor, onChange, onClose }: Props)
             <Row>
               <div className="flex items-center gap-3.5">
                 <div className="flex-1 min-w-0 flex flex-col gap-[3px]">
-                  <p className="text-[14px] font-bold">Click e guia no L, música no R</p>
+                  <p className="text-[14px] font-bold">Click no L, música no R</p>
                   <p className="text-[12px] text-mute leading-[1.45]">
-                    Para mesa de som ou in-ear: metrônomo e guia só no canal esquerdo, música em mono no direito. Os
+                    Para mesa de som ou in-ear: metrônomo só no canal esquerdo, música em mono no direito. Os
                     pans ficam sem efeito; os volumes de cada faixa continuam valendo.
                   </p>
                 </div>

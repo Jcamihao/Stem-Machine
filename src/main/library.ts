@@ -3,6 +3,7 @@ import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { userDataDir } from './env'
 import { DEFAULT_STEMS, type BeatGrid, type ChordMap, type MixState, type SectionMap, type Song } from '../shared/types'
+import type { CorrectionEntry } from '../shared/sections'
 
 // drives both the file-dialog filter and the pre-flight extension check in
 // startLocalJob; anything here is fair game for ffmpeg to decode
@@ -62,6 +63,39 @@ export function loadSections(videoId: string): SectionMap | null {
 
 export function saveSections(videoId: string, map: SectionMap): void {
   writeFileSync(sectionsPath(videoId), JSON.stringify(map))
+}
+
+/* SE4a: a detecção bruta do modelo (sobrevive às correções até a próxima
+   reanálise) e o log de correções derivado de cada save. Ficam na pasta da
+   música: exportar o dataset de treino futuro é zipar as pastas */
+export function sectionsRawPath(videoId: string): string {
+  return join(songDir(videoId), 'sections.raw.json')
+}
+
+export function writeSectionsRaw(videoId: string, map: SectionMap): void {
+  const raw = { version: 1, detectedAt: new Date().toISOString(), sections: map.sections }
+  writeFileSync(sectionsRawPath(videoId), JSON.stringify(raw))
+}
+
+export function correctionsPath(videoId: string): string {
+  return join(songDir(videoId), 'corrections.json')
+}
+
+// a reanálise zera o log: as correções valem contra o raw atual; misturar as
+// velhas com um raw novo quebraria o replay
+export function resetSectionCorrections(videoId: string): void {
+  rmSync(correctionsPath(videoId), { force: true })
+}
+
+export function appendSectionCorrections(videoId: string, entry: CorrectionEntry): void {
+  let list: CorrectionEntry[] = []
+  try {
+    const parsed = JSON.parse(readFileSync(correctionsPath(videoId), 'utf8'))
+    if (Array.isArray(parsed)) list = parsed
+  } catch {
+    /* sem log ainda */
+  }
+  writeFileSync(correctionsPath(videoId), JSON.stringify([...list, entry]))
 }
 
 // acordes detectados (python/chords.py), com as correções do usuário

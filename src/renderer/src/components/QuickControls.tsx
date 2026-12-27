@@ -80,7 +80,7 @@ export function MetronomeButton({ className }: { className: string }): React.Rea
 
 export function OutputSplitButton({ on, onToggle, className }: { on: boolean; onToggle: () => void; className: string }): React.ReactElement {
   return (
-    <button onClick={onToggle} title="Saída L/R: metrônomo e guia no L; música no R" className={`${className} ${on ? 'bg-amber-300 !text-black hover:bg-amber-200' : ''}`}>
+    <button onClick={onToggle} title="Saída L/R: metrônomo no L; música no R" className={`${className} ${on ? 'bg-amber-300 !text-black hover:bg-amber-200' : ''}`}>
       PAN L/R
     </button>
   )

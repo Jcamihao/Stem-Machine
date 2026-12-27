@@ -25,15 +25,15 @@ export interface RemoteSection {
 
 // uma faixa (stem) da música aberta, para o mixer do celular
 export interface RemoteStem {
-  id: string // 'vocals', 'drums', 'bass', 'guitar', 'piano', 'other', 'click', 'guide'
+  id: string // 'vocals', 'drums', 'bass', 'guitar', 'piano', 'other', 'click'
   label: string
   volume: number // 0..max
-  max: number // 1 (instrumentos) ou 2 (metrônomo e guia)
+  max: number // 1 (instrumentos) ou 2 (metrônomo)
   muted: boolean
   soloed: boolean
 }
 
-export const REMOTE_STEM_IDS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other', 'click', 'guide']
+export const REMOTE_STEM_IDS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other', 'click']
 
 // o que o app mostra ao celular; o app (renderer) publica, o servidor guarda o último e repassa
 export interface RemoteState {
@@ -56,7 +56,7 @@ export interface RemoteState {
   // metrônomo avulso: independe da música (não para ao abrir ou trocar de música).
   // follow: acompanha o BPM da música (songBpm); mexer no BPM ou no TAP desliga
   metronome: { playing: boolean; bpm: number; pan: number; side: OutputSide; follow: boolean; songBpm: number | null }
-  outputSplit: boolean // click/guia no L, música no R
+  outputSplit: boolean // click no L, música no R
   scene: { id: string; name: string; index: number; total: number; hasPrev: boolean; hasNext: boolean } | null
 }
 

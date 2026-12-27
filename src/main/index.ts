@@ -30,10 +30,10 @@ import {
   getStatus
 } from './env'
 import { loadSettings, saveSettings } from './settings'
-import { loadSongs, removeSong, stemBuffers, stemsDir, stemsFor, mixWavPath, AUDIO_EXTENSIONS, loadBeats, saveBeats, loadSections, saveSections, loadChords, saveChords, loadMix, saveMix } from './library'
+import { loadSongs, removeSong, stemBuffers, stemsDir, stemsFor, mixWavPath, AUDIO_EXTENSIONS, loadBeats, saveBeats, loadSections, saveSections, appendSectionCorrections, loadChords, saveChords, loadMix, saveMix } from './library'
+import { deriveSectionOps } from '../shared/sections'
 import { startJob, startLocalJob, cancelJob, searchYouTube, analyzeBeats, addStems, analyzeSections, analyzeChords } from './pipeline'
 import { initUpdater } from './updater'
-import { guideClips } from './voice'
 import { loadScenes, saveScenes } from './scenes'
 import { initRemote } from './remote'
 import { listPads, importPad, updatePad, removePad, readPad } from './pads'
@@ -261,7 +261,17 @@ app.whenReady().then(async () => {
         const key = chords ? detectKey(chords.chords) : null
         const semitones = loadMix(s.videoId)?.semitones
         const shift = Number.isInteger(semitones) ? (semitones as number) : 0
-        return [s.videoId, { bpm: loadBeats(s.videoId)?.bpm ?? null, key: key ? keyName(key) : null, keyShift: key ? keyName(key, shift) : null }]
+        return [
+          s.videoId,
+          {
+            bpm: loadBeats(s.videoId)?.bpm ?? null,
+            key: key ? keyName(key) : null,
+            keyShift: key ? keyName(key, shift) : null,
+            keyTonic: key ? key.tonic : null,
+            keyMinor: key ? key.minor : null,
+            keyShiftSemi: shift
+          }
+        ]
       })
     )
   )
@@ -274,12 +284,11 @@ app.whenReady().then(async () => {
   // só músicas da biblioteca: o id vira caminho de pasta
   const inLibrary = (videoId: string): boolean => loadSongs().some((s) => s.videoId === videoId)
   ipcMain.handle('song:beats', (_e, videoId: string) => (inLibrary(videoId) ? loadBeats(videoId) : null))
-  // click e guia são gerados no player; viram stems/<nome>.wav na hora de exportar
+  // o click é gerado no player; vira stems/click.wav na hora de exportar
   ipcMain.handle('generated:save', (_e, videoId: string, stem: string, wav: Uint8Array) => {
-    if (!inLibrary(videoId) || !['click', 'guide'].includes(stem)) throw new Error('Invalid stem')
+    if (!inLibrary(videoId) || stem !== 'click') throw new Error('Invalid stem')
     writeFileSync(join(stemsDir(videoId), `${stem}.wav`), Buffer.from(wav))
   })
-  ipcMain.handle('voice:clips', () => guideClips())
   ipcMain.handle('song:padkey', (_e, videoId: string) => {
     if (!inLibrary(videoId)) return null
     const chords = loadChords(videoId)
@@ -319,7 +328,12 @@ app.whenReady().then(async () => {
   })
   ipcMain.handle('sections:save', (_e, videoId: string, map: SectionMap) => {
     if (!inLibrary(videoId)) throw new Error('Song not found')
+    const prev = loadSections(videoId)
     saveSections(videoId, map)
+    // SE4a: o log nasce aqui, derivando o que mudou — qualquer caminho que salva
+    // fica registrado, sem cada botão de edição precisar saber do log
+    const ops = deriveSectionOps(prev?.sections ?? [], map.sections)
+    if (ops.length) appendSectionCorrections(videoId, { at: new Date().toISOString(), ops })
   })
   ipcMain.handle('beats:save', (_e, videoId: string, grid: BeatGrid) => {
     if (!inLibrary(videoId)) throw new Error('Song not found')
@@ -376,7 +390,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('stems:export-all', async (_e, videoId: string) => {
     const song = loadSongs().find((s) => s.videoId === videoId)
     const dir = stemsDir(videoId)
-    const generated = ['click', 'guide'].filter((name) => existsSync(join(dir, `${name}.wav`)))
+    const generated = ['click'].filter((name) => existsSync(join(dir, `${name}.wav`)))
     const list = [...stemsFor(song), ...generated]
     for (const name of list) {
       if (!existsSync(join(dir, `${name}.wav`))) throw new Error(`Missing stem ${name}`)

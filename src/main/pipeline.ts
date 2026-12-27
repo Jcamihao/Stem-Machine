@@ -45,6 +45,8 @@ import {
   replaceSong,
   sectionsPath,
   loadSections,
+  writeSectionsRaw,
+  resetSectionCorrections,
   chordsPath,
   loadChords
 } from './library'
@@ -371,6 +373,10 @@ export function analyzeSections(videoId: string): Promise<SectionMap> {
     await runScript(sectionsArgs(videoId))
     const map = loadSections(videoId)
     if (!map) throw new Error('Section detection produced no result')
+    // SE4a: guarda a detecção bruta (referência do log) e zera o log anterior,
+    // que se referia ao raw velho
+    writeSectionsRaw(videoId, map)
+    resetSectionCorrections(videoId)
     return map
   })
 }

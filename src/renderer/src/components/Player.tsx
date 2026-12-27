@@ -3,10 +3,9 @@ import { createPortal } from 'react-dom'
 import type { AppSettings, BeatGrid, ChordMap, Section, SectionMap, Song, StemId } from '../../../shared/types'
 import { engine, decodePayload, isAudible, renderClick, type BufferMap } from '../lib/engine'
 import { encodeWav } from '../lib/wav'
-import { decodeGuideClips, renderGuide, sectionEntry, type GuideClips } from '../lib/guide'
+import { markDownbeat, sectionEntry } from '../lib/edits'
 import { nextDownbeat } from '../lib/jump'
 import { registerCommandHandler, runCommand, type Command } from '../lib/commands'
-import { markDownbeat } from '../lib/edits'
 import { fmtTime } from '../lib/format'
 import { buildStemMeta, STEM_INFO } from '../lib/stems'
 import { StudioHeader, type MenuItem } from './studio/StudioHeader'
@@ -27,6 +26,7 @@ import type { SceneView } from '../lib/scenes'
 import { SetlistDrawer } from './SetlistDrawer'
 import * as remote from '../lib/remote'
 import { SECTION_NAMES } from '../../../shared/midi'
+import { customName, labelMatches } from '../../../shared/sections'
 import { buildMix, parseMix } from '../lib/mix'
 
 export type ClickFactor = 0.5 | 1 | 2
@@ -53,20 +53,7 @@ function getDecoded(song: Song): Promise<BufferCacheMap> {
 }
 
 const SEPARABLE: StemId[] = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other']
-const GENERATED: StemId[] = ['click', 'guide']
-
-// falas da guia: geradas/decodificadas uma vez por sessão
-let guideClipsPromise: Promise<GuideClips> | null = null
-function loadGuideClips(): Promise<GuideClips> {
-  guideClipsPromise ??= window.stemkit
-    .getGuideClips()
-    .then(decodeGuideClips)
-    .catch((err) => {
-      guideClipsPromise = null
-      throw err
-    })
-  return guideClipsPromise
-}
+const GENERATED: StemId[] = ['click']
 
 /* ½×: fica uma batida sim, outra não, mantendo todo "1" do compasso;
    2×: acrescenta uma batida no meio de cada intervalo */
@@ -94,9 +81,12 @@ interface Props {
   onEnded?: () => void // a música chegou ao fim tocando (a cena pode abrir a próxima)
   autoPlay?: boolean // abre já tocando (avanço automático da cena)
   onPlayStart?: () => void // a música começou a tocar (o pad entre músicas sai de cena)
+  // o músico mexeu no tom dentro de um setlist: a linha do setlist volta a "usa o tom salvo"
+  // (o novo valor já vai para a mixagem pelo autosave)
+  onSceneKeyConsumed?: () => void
 }
 
-export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPlayStart }: Props): React.ReactElement {
+export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPlayStart, onSceneKeyConsumed }: Props): React.ReactElement {
   const posRef = useRef(0)
   const playingRef = useRef(false)
   const songIdRef = useRef(song.videoId)
@@ -156,6 +146,23 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   // velocidade (0.5–1.5), transposição (semitons) e afinação (A4 em Hz): em tempo real
   const [speed, setSpeed] = useState(1)
   const [semitones, setSemitones] = useState(0)
+  // tom do setlist (S5): a diferença da linha soma ao tom da mixagem restaurada (o setlist vence).
+  // mexer no tom aqui dentro consome a diferença: ela vai para a mixagem e a linha volta ao salvo
+  const sceneKeyDelta = scene?.keyDelta ?? 0
+  const sceneKeyDeltaRef = useRef(sceneKeyDelta)
+  sceneKeyDeltaRef.current = sceneKeyDelta
+  const appliedKeyDeltaRef = useRef(sceneKeyDelta)
+  useEffect(() => {
+    const prev = appliedKeyDeltaRef.current
+    if (sceneKeyDelta === prev) return
+    appliedKeyDeltaRef.current = sceneKeyDelta
+    if (mixReadyRef.current) setSemitones((s) => Math.max(-12, Math.min(12, s - prev + sceneKeyDelta)))
+  }, [sceneKeyDelta])
+  const applyKeyConsumed = (): void => {
+    if (appliedKeyDeltaRef.current === 0) return
+    appliedKeyDeltaRef.current = 0
+    onSceneKeyConsumed?.()
+  }
   const [tuningHz, setTuningHz] = useState(440)
   const [addPick, setAddPick] = useState<Set<StemId>>(new Set())
   const [addProgress, setAddProgress] = useState<{ pct: number; message?: string } | null>(null)
@@ -246,11 +253,11 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
         setEqs(mix.eqs)
         setMaster(mix.master)
         setSpeed(mix.speed)
-        setSemitones(mix.semitones)
+        setSemitones(mix.semitones + sceneKeyDeltaRef.current)
         setTuningHz(mix.tuningHz)
         setClickFactor(mix.clickFactor as ClickFactor)
         // o motor guarda pan/EQ da música anterior: zera o que não veio salvo
-        for (const id of [...Object.keys(decoded), 'click', 'guide'] as StemId[]) {
+        for (const id of [...Object.keys(decoded), 'click'] as StemId[]) {
           engine.setPan(id, mix.pans[id] ?? 0)
           const eq = mix.eqs[id] ?? FLAT_EQ
           engine.setEq(id, eq.low, eq.mid, eq.high)
@@ -299,8 +306,10 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   }, [])
   useEffect(() => {
     if (!mixReadyRef.current) return
+    // a diferença do setlist não pertence à mixagem: ela só toca o que o setlist guarda
+    const mixSemitones = semitones - appliedKeyDeltaRef.current
     const json = JSON.stringify(
-      buildMix({ vols, mutes, solos, pans, eqs, master, speed, semitones, tuningHz, clickFactor })
+      buildMix({ vols, mutes, solos, pans, eqs, master, speed, semitones: mixSemitones, tuningHz, clickFactor })
     )
     mixPendingRef.current = { id: song.videoId, json: json === 'null' ? null : json }
     if (mixTimerRef.current) clearTimeout(mixTimerRef.current)
@@ -318,6 +327,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
     setMaster(0.9)
     setSpeed(1)
     setSemitones(0)
+    applyKeyConsumed() // "Redefinir mixagem" zera também o tom extra do setlist (senão a música voltaria transposta)
     setTuningHz(440)
     setClickFactor(1)
     for (const id of Object.keys(buffers) as StemId[]) {
@@ -389,52 +399,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
     // buffers fica fora das dependências: o próprio click mudaria buffers e geraria de novo
   }, [beats, clickFactor, decoding, speed, buffersKey])
 
-  // guia de voz como stem: precisa das batidas e das seções
-  const [guideError, setGuideError] = useState<string | null>(null)
-  useEffect(() => {
-    if (decoding) return
-    const list = sections?.sections
-    if (!beats || !list?.length) {
-      engine.setStemBuffer('guide', null)
-      setBuffers((prev) => {
-        if (!prev.guide) return prev
-        const { guide: _drop, ...rest } = prev
-        return rest
-      })
-      return
-    }
-    const stemDuration = Math.max(
-      0,
-      ...Object.entries(buffers)
-        .filter(([id, b]) => !GENERATED.includes(id as StemId) && b)
-        .map(([, b]) => b!.duration)
-    )
-    if (stemDuration <= 0) return
-    let cancelled = false
-    setGuideError(null)
-    loadGuideClips()
-      .then((clips) => {
-        if (cancelled) return
-        // na velocidade escolhida: seções e batidas no tempo do buffer; a voz fica natural
-        const scaledGrid = {
-          ...beats,
-          bpm: beats.bpm * speed,
-          beats: beats.beats.map((t) => t / speed),
-          downbeats: beats.downbeats.map((t) => t / speed)
-        }
-        const scaledSections = list.map((x) => ({ ...x, start: x.start / speed, end: x.end / speed }))
-        const guide = renderGuide(scaledSections, scaledGrid, clips, stemDuration / speed)
-        engine.setStemBuffer('guide', guide)
-        setBuffers((prev) => ({ ...prev, guide }))
-        setVols((prev) => ('guide' in prev ? prev : { ...prev, guide: 1 }))
-      })
-      .catch((err) => {
-        if (!cancelled) setGuideError(err instanceof Error ? err.message : String(err))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [beats, sections, decoding, speed, buffersKey])
+  // guia de voz removida na 0.16.0: as seções continuam servindo o click e o salto de parte
 
   useEffect(() => {
     if (!playing) return
@@ -578,7 +543,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   }, [song.videoId])
 
   // edição das seções (mover, dividir, juntar, excluir, renomear): salva e marca
-  // o mapa como editado; a guia se refaz sozinha porque depende de `sections`
+  // o mapa como editado
   // desfazer/refazer das correções: guarda só o que cada ação mudou (as batidas
   // no "marcar o 1", as seções nas edições), como estava antes
   type Snapshot =
@@ -612,7 +577,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   }, [flash])
 
   /* "marcar o 1": a batida mais próxima da posição atual vira o "1" (daqui em diante
-     ou na música toda). Salva a grade; click e guia se refazem porque dependem de `beats` */
+     ou na música toda). Salva a grade; o click se refaz porque depende de `beats` */
   const markOne = useCallback(
     (wholeSong: boolean): void => {
       if (!beats) return
@@ -709,7 +674,12 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
     [sections, beats, loopOn, sectionSwitch, applyLoop, seekTo]
   )
 
-  const stepSemitones = (d: number): void => setSemitones((prev) => Math.max(-12, Math.min(12, prev + d)))
+  const stepSemitones = (d: number): void => {
+    const next = Math.max(-12, Math.min(12, semitones + d))
+    if (next === semitones) return // no limite: nada mudou, nada se consome
+    setSemitones(next)
+    applyKeyConsumed()
+  }
   // 1 BPM por passo, velocidade entre 50% e 150%
   const stepBpm = (d: number): void => {
     const base = beats ? beats.bpm * clickFactor : 0
@@ -761,7 +731,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
         // só faixas que existem nesta música; o celular manda 0..2, o máximo de cada faixa limita
         const meta = stemMeta.find((m) => m.id === c.id)
         if (!meta) return false
-        const max = meta.id === 'click' || meta.id === 'guide' ? 2 : 1
+        const max = meta.id === 'click' ? 2 : 1
         setVols((prev) => ({ ...prev, [meta.id]: Math.max(0, Math.min(max, c.value)) }))
         return true
       }
@@ -790,7 +760,8 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
       case 'goToNext': {
         const list = sections?.sections ?? []
         const here = list.findIndex((s) => posRef.current >= s.start && posRef.current < s.end)
-        const next = list.findIndex((s, i) => i > here && s.label === c.label)
+        // nome fixo ('chorus') ou personalizado ('txt:Fingerstyle' / 'Fingerstyle') — SE2
+        const next = list.findIndex((s, i) => i > here && labelMatches(s.label, c.label))
         if (next < 0) return false
         goToSection(next)
         return true
@@ -839,9 +810,9 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
     setAddPick(new Set())
   }
 
-  // click e guia só existem em memória: viram stems/<nome>.wav antes de exportar
+  // o click só existe em memória: vira stems/click.wav antes de exportar
   const saveGenerated = useCallback(
-    async (stem: 'click' | 'guide'): Promise<void> => {
+    async (stem: 'click'): Promise<void> => {
       const buffer = buffers[stem]
       if (buffer) await window.stemkit.saveGenerated(song.videoId, stem, encodeWav(buffer))
     },
@@ -851,7 +822,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   const exportStem = useCallback(
     (stem: string): void => {
       void (async () => {
-        if (stem === 'click' || stem === 'guide') await saveGenerated(stem)
+        if (stem === 'click') await saveGenerated(stem)
         await window.stemkit.exportStem(song.videoId, stem)
       })()
     },
@@ -861,7 +832,6 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
   const exportAllStems = useCallback((): void => {
     void (async () => {
       await saveGenerated('click')
-      await saveGenerated('guide')
       await window.stemkit.exportAllStems(song.videoId)
     })()
   }, [song.videoId, saveGenerated])
@@ -951,7 +921,13 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
 
   // celular: publica o estado (o servidor repassa à página). A posição vem do posRef
   const remoteSections = useMemo(
-    () => (sections?.sections ?? []).map((x) => ({ label: x.label, name: SECTION_NAMES[x.label] ?? x.label, start: x.start, end: x.end })),
+    () =>
+      (sections?.sections ?? []).map((x) => ({
+        label: x.label,
+        name: customName(x.label) ?? SECTION_NAMES[x.label] ?? x.label,
+        start: x.start,
+        end: x.end
+      })),
     [sections]
   )
   const remoteBpm = beats && beats.bpm > 0 ? Math.round(beats.bpm * clickFactor * speed) : null
@@ -963,7 +939,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
         id: m.id,
         label: m.label,
         volume: vols[m.id] ?? 1,
-        max: m.id === 'click' || m.id === 'guide' ? 2 : 1,
+        max: m.id === 'click' ? 2 : 1,
         muted: mutes.has(m.id),
         soloed: solos.has(m.id)
       })),
@@ -1025,7 +1001,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
       onClick: () => void window.stemkit.setSettings({ sectionSwitch: sectionSwitch === 'bar' ? 'now' : 'bar' })
     },
     {
-      label: outputSplit ? 'Saída L/R: ligada (desligar)' : 'Saída L/R: click e guia no L, música no R',
+      label: outputSplit ? 'Saída L/R: ligada (desligar)' : 'Saída L/R: metrônomo no L, música no R',
       onClick: () => void window.stemkit.setSettings({ outputSplit: !outputSplit })
     },
     { label: 'Desfazer (Ctrl+Z)', onClick: undo },
@@ -1047,7 +1023,6 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
     chordsError && `Acordes: ${chordsError}`,
     clickError && `Metrônomo: ${clickError}`,
     sectionsError && `Seções: ${sectionsError}`,
-    guideError && `Guia: ${guideError}`,
     decodeError
   ].filter(Boolean) as string[]
 
@@ -1065,7 +1040,11 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
         onSpeed={setSpeed}
         onBpmStep={stepBpm}
         semitones={semitones}
-        onSemitones={setSemitones}
+        onSemitones={(v) => {
+          if (v === semitones) return
+          setSemitones(v)
+          applyKeyConsumed()
+        }}
         onSemitoneStep={stepSemitones}
         tuningHz={tuningHz}
         onTuning={setTuningHz}
@@ -1162,7 +1141,7 @@ export function Player({ song, settings, onBack, scene, onEnded, autoPlay, onPla
                     muted={mutes.has(meta.id)}
                     soloed={solos.has(meta.id)}
                     volume={vols[meta.id] ?? 1}
-                    maxVolume={meta.id === 'click' || meta.id === 'guide' ? 2 : 1}
+                    maxVolume={meta.id === 'click' ? 2 : 1}
                     pan={pans[meta.id] ?? 0}
                     eq={eqs[meta.id] ?? FLAT_EQ}
                     onEq={(eq) => setEqs((prev) => ({ ...prev, [meta.id]: eq }))}

@@ -15,7 +15,8 @@ import { LogoMark } from './components/Icons'
 import { pad } from './lib/pad'
 import { metronome } from './lib/metronome'
 import { registerCommandHandler } from './lib/commands'
-import { stepSong, type SceneSong } from './lib/scenes'
+import { sceneKeyAt, sceneSetKey, stepSong, type SceneSong } from './lib/scenes'
+import { keyName } from '../../shared/key'
 import { ScenesPanel, type SongMeta } from './components/ScenesPanel'
 import { MidiPanel } from './components/MidiPanel'
 import { midi } from './lib/midi'
@@ -209,19 +210,20 @@ export default function App(): React.ReactElement {
     void window.stemkit.saveScenes(next).then(setScenes)
   }, [])
 
-  // pad entre músicas: entra no tom da música que a cena abriu e some quando ela der play.
-  // padGen invalida o pedido se você der play antes de o tom chegar
+  // pad entre músicas: entra no tom da música que a cena abriu (tom do setlist, se a linha tiver)
+  // e some quando ela der play. padGen invalida o pedido se você der play antes de o tom chegar
   const padFromScene = useRef(false)
   const padGen = useRef(0)
   const settingsRef = useRef(settings) // stepScene é memorizado: lê sempre a configuração atual
   settingsRef.current = settings
-  const padForSong = (videoId: string): void => {
+  const padForSong = (videoId: string, keyDelta: number | null): void => {
     if (!settingsRef.current?.padBetween) return
     const gen = ++padGen.current
     void window.stemkit.songPadKey(videoId).then((key) => {
       if (key === null || gen !== padGen.current) return
+      const withScene = keyDelta !== null ? ((key + keyDelta) % 12 + 12) % 12 : key
       padFromScene.current = true
-      void pad.playKey(key)
+      void pad.playKey(withScene)
     })
   }
   const onSongPlayStart = (): void => {
@@ -240,7 +242,7 @@ export default function App(): React.ReactElement {
     setAutoPlay(false)
     setActiveScene({ id: scene.id, index: first })
     setActiveId(scene.songs[first])
-    padForSong(scene.songs[first])
+    padForSong(scene.songs[first], sceneKeyAt(scene, first))
   }
 
   // próxima/anterior música da cena em andamento (ignora as que saíram da biblioteca)
@@ -253,7 +255,7 @@ export default function App(): React.ReactElement {
       setAutoPlay(auto)
       setActiveScene({ id: scene.id, index: next })
       setActiveId(scene.songs[next])
-      if (!auto) padForSong(scene.songs[next]) // avanço automático não tem pausa para o pad
+      if (!auto) padForSong(scene.songs[next], sceneKeyAt(scene, next)) // avanço automático não tem pausa para o pad
       return true
     },
     [scenes, activeScene, songs]
@@ -270,7 +272,7 @@ export default function App(): React.ReactElement {
       setAutoPlay(false)
       setActiveScene({ id: scene.id, index })
       setActiveId(id)
-      padForSong(id)
+      padForSong(id, sceneKeyAt(scene, index))
     },
     [scenes, activeScene, songs]
   )
@@ -467,17 +469,35 @@ export default function App(): React.ReactElement {
           name: currentScene.name,
           index: activeScene.index,
           total: currentScene.songs.length,
-          songs: currentScene.songs.map((id): SceneSong => {
+          // tom extra da linha atual (S5); o player aplica depois de restaurar a mixagem
+          keyDelta: sceneKeyAt(currentScene, activeScene.index),
+          songs: currentScene.songs.map((id, i): SceneSong => {
             const song = songs.find((s) => s.videoId === id)
-            return song
-              ? { id, title: song.title || id, key: meta[id]?.keyShift ?? null, bpm: meta[id]?.bpm ?? null, duration: song.duration }
-              : { id, title: '', key: null, bpm: null, duration: 0, missing: true }
+            if (!song) return { id, title: '', key: null, bpm: null, duration: 0, missing: true }
+            // com tom no setlist, a gaveta mostra "Gm → Am"
+            const delta = sceneKeyAt(currentScene, i)
+            const m = meta[id]
+            const base = m?.keyShift ?? null
+            const key =
+              delta !== null && m?.keyTonic != null && base
+                ? `${base} → ${keyName({ tonic: m.keyTonic, minor: m.keyMinor === true }, m.keyShiftSemi + delta)}`
+                : base
+            return { id, title: song.title || id, key, bpm: m?.bpm ?? null, duration: song.duration }
           }),
           onPrev: stepSong(currentScene, activeScene.index, -1, (id) => songs.some((s) => s.videoId === id)) !== null ? () => stepScene(-1) : undefined,
           onNext: stepSong(currentScene, activeScene.index, 1, (id) => songs.some((s) => s.videoId === id)) !== null ? () => stepScene(1) : undefined,
           onJump: jumpScene
         }
       : undefined
+
+  // o músico mexeu no tom dentro do player: o valor já vai para a mixagem (autosave),
+  // então a linha do setlist volta a "usa o tom salvo" — senão o delta somaria de novo
+  const onSceneKeyConsumed = (): void => {
+    if (!activeScene) return
+    const scene = scenes.find((s) => s.id === activeScene.id)
+    if (!scene || sceneKeyAt(scene, activeScene.index) === null) return
+    saveScenes(scenes.map((s) => (s.id === scene.id ? sceneSetKey(s, activeScene.index, null) : s)))
+  }
 
   let main: React.ReactElement
   if (selectedIsBusy) {
@@ -510,6 +530,7 @@ export default function App(): React.ReactElement {
           padFromScene.current = false
         }}
         scene={sceneInfo}
+        onSceneKeyConsumed={onSceneKeyConsumed}
         onEnded={settings?.sceneAutoAdvance ? () => stepScene(1, true) : undefined}
         autoPlay={autoPlay}
         onPlayStart={onSongPlayStart}

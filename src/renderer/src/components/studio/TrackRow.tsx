@@ -44,7 +44,7 @@ interface Props {
   muted: boolean
   soloed: boolean
   volume: number
-  maxVolume?: number // metrônomo e guia vão até 2 (200%)
+  maxVolume?: number // o metrônomo vai até 2 (200%)
   pan: number
   eq: Eq
   onEq: (eq: Eq) => void
