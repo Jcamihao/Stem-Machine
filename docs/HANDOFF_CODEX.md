@@ -16,7 +16,7 @@ Documento para um agente de código (Codex) continuar o projeto. Escrito em 2026
 
 ## 2. Estado do repositório
 
-**Branch de trabalho** (atualizado em 2026-12-26): SE1 fechado; após o merge, `develop` = ambiente de testes e a próxima demanda abre `feat/<nome>` (ou `fix/<nome>`) a partir dela. `master` = produção (deploy do dono), merge só a pedido explícito. Convenção de commit: prefixo `feat:`/`fix:`/`test:`/`chore:` com descrição curta em português.
+**Branch de trabalho** (atualizado em 2026-12-27): `feat/remover-guia-voz` mergeada na `develop` em ef48503 e apagada; `develop` limpa e no remoto, sem branch de trabalho aberta. A próxima demanda abre `feat/<nome>` (ou `fix/<nome>`) a partir da `develop`. `master` = produção (deploy do dono), merge só a pedido explícito. Convenção de commit: prefixo `feat:`/`fix:`/`test:`/`chore:` com descrição curta em português.
 
 **Guia de voz REMOVIDA em 0.16.0 (2026-12-27, decisão do dono):** apagados `src/main/voice.ts` (TTS Maria) e `src/renderer/src/lib/guide.ts`; o stem `guide` saiu de `StemId`, do mixer, do celular, da exportação e do PAN L/R (que continua: click no L, música no R). `sectionEntry` (usada pelo salto de parte) foi para `lib/edits.ts`; `parseMix` ignora referências antigas a `guide` no `mix.json`, então mixagens antigas carregam sem quebrar. Cancela "Guia com a sua voz" e SE3. Os WAVs da Maria em `%APPDATA%\Stem-Machine\voice\maria` ficam no disco; apagar é decisão do dono.
 
