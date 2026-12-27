@@ -1,6 +1,6 @@
 # Roadmap do Stem-Machine
 
-Atualizado em **2026-12-26**, versão em desenvolvimento: **0.14.0**.
+Atualizado em **2026-12-26**, versão em desenvolvimento: **0.15.0**.
 
 Esta é a fonte de verdade das pendências de produto. Estimativas são apenas referência: P (pequeno), M (médio) e G (grande).
 
@@ -20,12 +20,12 @@ Esta é a fonte de verdade das pendências de produto. Estimativas são apenas r
 - Metrônomo e pad independentes da música, TAP medido no celular, botão "BPM da música" (acompanha a velocidade) e lado L / L+R / R de cada um no PAN L/R, no PC e no celular.
 - Tom específico por música dentro de um setlist, sem mudar a mixagem da biblioteca (**S5 concluído**, 0.13.0).
 - Parte personalizada: nome livre com cor na barra de seções, criar do zero marcando início e fim (**SE1 concluído**, 0.14.0).
+- Nomes livres no MIDI: "Ir para o próximo: <personalizada>" com tecla aprendível (**SE2 concluído**, 0.15.0; no celular já vinha da 0.14.0; no setlist não há partes).
 
 ## Prioridade atual
 
 | Item | Esforço | Estado |
 |---|---:|---|
-| SE2 — Fazer nomes livres funcionarem no celular, MIDI e setlist | P | a fazer (SE1 entregue) |
 | Guia com a sua voz — gravar no app as 13 palavras da guia | M | a fazer |
 
 ## Seções e detecção
